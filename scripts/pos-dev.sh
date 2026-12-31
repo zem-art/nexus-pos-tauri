@@ -203,7 +203,9 @@ test_api() {
 if [[ ! -f "$ENV_FILE" ]]; then
     echo "Menyiapkan MariaDB lokal. Database yang sudah ada tidak akan dihapus."
     config=$(initialize_local_mariadb)
+    echo "DEBUG main: config='$config'" >&2
     IFS='|' read -r db_user db_pass jwt_sec <<< "$config"
+    echo "DEBUG main: db_user='$db_user' db_pass='${db_pass:0:4}...' jwt_sec='${jwt_sec:0:8}...'" >&2
     initialize_superadmin "$db_user" "$db_pass" "$jwt_sec"
 else
     if ! grep -q "^NEXUS_DATABASE=mariadb$" "$ENV_FILE" || \
