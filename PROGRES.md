@@ -39,16 +39,16 @@ membuktikan fitur bekerja end-to-end.
 |---|---|---|
 | Fondasi | Kerangka desktop Tauri dan frontend React | Ada terbatas |
 | Fondasi | Tema terang/gelap | Ada terbatas; tersimpan lokal, belum diuji menyeluruh |
-| Fondasi | Login company + username + password, ganti password, sesi | Ada; API Rust, Argon2, JWT 8 jam, token hanya di memori Tauri |
-| Fondasi | Super Admin, pembuatan Owner dan aktivasi company | Ada; perlu uji alur database |
-| Fondasi | Isolasi tenant dan pemeriksaan akses di backend | Ada; klaim token + filter company + RLS PostgreSQL; MariaDB test hanya filter backend |
-| Fondasi | Role Owner, Admin/Manajer, Kasir, Gudang | Ada untuk login dan pengelolaan akun; PIN Kasir belum ada |
+| Fondasi | Login company + username + password, ganti password, sesi | Login Super Admin, Owner, dan Kasir berhasil diuji pengguna pada MariaDB; Argon2, JWT 8 jam, token hanya di memori Tauri; ganti password belum dilaporkan diuji |
+| Fondasi | Super Admin, pembuatan Owner dan aktivasi company | Bootstrap dan login Super Admin berhasil diuji; alur kelola company/aktivasi belum dilaporkan diuji lengkap |
+| Fondasi | Isolasi tenant dan pemeriksaan akses di backend | Implementasi klaim token + filter company + RLS PostgreSQL; MariaDB uji hanya filter backend; tes lintas-company belum dilaporkan |
+| Fondasi | Role Owner, Admin/Manajer, Kasir, Gudang | Login Owner dan Kasir berhasil diuji pengguna; batas izin tiap role belum diuji lengkap; PIN Kasir belum ada |
 | Fondasi | Jenis usaha dan feature flags per company | Ada; perubahan jenis tidak menghapus data dan mempertahankan flags |
 | Fondasi | Akun company, penonaktifan akun dan audit dasar | Ada; Owner/Admin dapat mengelola akun sesuai role |
 | Fondasi | SQLite lokal dan login offline | Belum ada; tetap tahap 4 |
-| Fondasi | API Axum, skema PostgreSQL/MariaDB, migrasi identitas | Ada; migrasi lokal dan bootstrap Super Admin berhasil di MariaDB; uji login menemukan inkompatibilitas decoder boolean/TEXT SQLx Any yang sudah diperbaiki, menunggu uji ulang |
-| Fondasi | Setup uji MariaDB satu perintah di Windows | Ada; pengguna berhasil memperbaiki tabel sistem MariaDB, membuat konfigurasi dan bootstrap Super Admin; uji login masih perlu diulang setelah perbaikan kompatibilitas boolean dan TEXT |
-| Fondasi | Tes otomatis dan audit aktivitas | 11 unit test Rust lulus; audit company dasar ada; belum ada tes database/UI end-to-end |
+| Fondasi | API Axum, skema PostgreSQL/MariaDB, migrasi identitas | Migrasi lokal, bootstrap, dan login role berhasil diuji pengguna pada MariaDB; PostgreSQL/RLS belum diuji |
+| Fondasi | Setup uji MariaDB satu perintah di Windows | Berhasil dipakai pengguna untuk konfigurasi lokal, bootstrap, menjalankan API/Tauri, dan login Super Admin/Owner/Kasir |
+| Fondasi | Tes otomatis dan audit aktivitas | 11 unit test Rust lulus; audit company dasar tersedia; tes lintas-company dan alur database/UI penuh belum dilaporkan |
 | Produk | Kategori, produk, SKU/barcode, harga modal/jual, foto | Belum ada |
 | Produk | Varian, multi-satuan, harga grosir, ekspor/impor | Belum ada |
 | Stok | Pergerakan stok, stok opname, batas minimum, riwayat | Belum ada |
@@ -135,7 +135,7 @@ migrasi pada database yang sudah berisi data.
 | Tahap | Cakupan | Status |
 |---|---|---|
 | 0 | Audit kondisi saat ini, rancangan skema/tenant/sinkronisasi, pilihan backend dan rencana | Selesai; disetujui |
-| 1 | Multi-company, login, role, jenis usaha/feature flags, fondasi database/migrasi yang siap offline | Implementasi tersedia; menunggu uji lokal MariaDB dan checklist pengguna |
+| 1 | Multi-company, login, role, jenis usaha/feature flags, fondasi database/migrasi yang siap offline | Implementasi tersedia; smoke test login Super Admin, Owner, Kasir lulus menurut pengguna; checklist isolasi company dan pengelolaan akun masih perlu dilengkapi |
 | 2 | Produk, katalog, satuan/varian dasar, stok dan ledger | Belum dimulai |
 | 3 | Kasir, pembayaran, struk | Belum dimulai |
 | 4 | Login offline, outbox, sinkronisasi, konflik dan status koneksi | Belum dimulai |
@@ -183,34 +183,22 @@ migrasi pada database yang sudah berisi data.
   `VARCHAR(255)`); PostgreSQL menggunakan `::text`. Detail audit `LONGTEXT`
   MariaDB didecode sebagai bytes UTF-8, sedangkan PostgreSQL menggunakan teks.
   Ini menghindari hasil MySQL `BLOB` yang tidak kompatibel dengan Rust `String`.
-- Pemeriksaan setelah penambahan launcher: parser PowerShell dan JSON
-  `package.json` lulus, `pnpm.cmd build` lulus, 9 tes server Rust lulus, dan
-  `git diff --check` bersih. Build frontend masih menampilkan peringatan
-  Browserslist lama yang tidak terkait perubahan ini.
-- Validasi terbaru: `pnpm.cmd build`, `cargo test --manifest-path
-  server\Cargo.toml` (9 tes), `cargo check --manifest-path
-  src-tauri\Cargo.toml`, serta `cargo fmt --check` berhasil. Bundle frontend
-  276 KB (84 KB gzip); tersisa peringatan data Browserslist lama.
+- Validasi kode terbaru: 11 tes server Rust, `cargo check` server, `cargo fmt
+  --check`, dan `git diff --check` lulus. Probe SQLx terhadap MariaDB lokal
+  mengonfirmasi pembacaan `VARCHAR(255)` untuk hash dan `LONGTEXT` sebagai bytes.
+  Build frontend sebelumnya lulus; peringatan Browserslist lama tidak terkait.
 - `pnpm.cmd exec eslint src` masih melaporkan satu error lama di `src/main.tsx`
   terkait assertion tipe dan empat peringatan import type. Error floating
   promise pada alur login, navigasi, dan logout yang disentuh di Tahap 1 sudah
   diperbaiki; tidak ada error lint tambahan pada alur tersebut.
-- `cargo check` server lulus setelah penambahan SQLx Any untuk kedua driver.
-  Service XAMPP MariaDB 10.4.32 terdeteksi aktif di port lokal 3306, tetapi
-  database dan akun khusus uji belum disiapkan/dikonfigurasi; migrasi serta
-  alur UI/API karena itu belum dijalankan end-to-end. RLS PostgreSQL tetap
-  belum diuji. Tidak ada akun demo/password bawaan; ikuti langkah MariaDB dan
-  checklist di `README.md` dengan akun uji khusus.
-- `pnpm tauri:dev` belum dijalankan. Build Rust Tauri berhasil, tetapi belum
-  memverifikasi koneksi aplikasi ke server yang berjalan.
 - Pengguna berhasil memperbaiki dan memverifikasi tabel `mysql.global_priv`
   serta `mysql.db`; setup membuat konfigurasi lokal, bootstrap Super Admin,
   dan menjalankan API/Tauri. Percobaan login mengungkap inkompatibilitas SQLx
   Any untuk `TINYINT` lalu `TEXT` MariaDB. Keduanya sudah diperbaiki; 11 unit
-  test, `cargo check`, format, dan `git diff --check` lulus. Probe baca SQLx
-  terhadap MariaDB lokal mengonfirmasi `VARCHAR(255)` hash dan `LONGTEXT`
-  bytes berhasil didecode; alur login HTTP real MariaDB masih harus dicoba
-  ulang setelah menghentikan API lama dan memulai ulang `pnpm run pos:dev`.
+  test, `cargo check`, format, dan `git diff --check` lulus. Pengguna kini
+  mengonfirmasi login berhasil sebagai Super Admin, Owner, dan Kasir pada
+  MariaDB lokal. Ini membuktikan alur autentikasi awal, bukan seluruh alur
+  pengelolaan company, batas akses lintas-company, atau fitur POS.
 - Parser PowerShell dan simulasi penangkapan stderr proses native lulus setelah
   penambahan diagnostik; migrasi serta alur API/UI end-to-end masih belum
   terverifikasi.
@@ -239,7 +227,7 @@ migrasi pada database yang sudah berisi data.
   detail log aktivitas yang mudah dibaca tanpa mengubah alur backend/Tauri
   `invoke`.
 
-**Batas kerja saat ini:** berhenti setelah Tahap 1 sesuai permintaan. Jangan
-mulai Tahap 2 sebelum pengguna menjalankan server MariaDB uji lokal dan
-checklist Tahap 1, lalu melaporkan hasilnya. Sebelum production, migrasikan dan
-uji jalur PostgreSQL/RLS secara terpisah.
+**Batas kerja saat ini:** tetap di Tahap 1. Login tiga role sudah dikonfirmasi,
+tetapi uji batas akses antar-company dan alur administrasi masih perlu
+dilaporkan sebelum Tahap 1 dinyatakan lulus penuh. Sebelum production,
+migrasikan dan uji jalur PostgreSQL/RLS secara terpisah.
