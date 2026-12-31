@@ -215,29 +215,29 @@ migrasi pada database yang sudah berisi data.
   penambahan diagnostik; migrasi serta alur API/UI end-to-end masih belum
   terverifikasi.
 
-### Pembaruan UI Modern & Responsif
+### Pembaruan UI Modern, Sederhana & Responsif
 
 - **Audit tampilan UI:** Seluruh antarmuka saat ini terdiri dari 7 halaman aktif
-  (`Login`, `Dashboard / Ringkasan Akun`, `Pengaturan`, `Fitur Company`,
-  `Akun Company`, `Aktivitas Company`, dan `Kelola Company` Super Admin) serta
-  2 status sesi di `src/App.tsx` (memeriksa sesi & error sesi).
+  (`Login`, `Beranda`, `Pengaturan`, `Fitur Company`, `Akun Company`,
+  `Aktivitas Company`, dan `Kelola Company` Super Admin) serta 2 status sesi di
+  `src/App.tsx` (memeriksa sesi & error sesi).
+- **Penyederhanaan alur navigasi:** Menu samping (`src/layouts/AppLayout.tsx`)
+  diringkas menjadi 2–3 menu utama (`Beranda`, `Kelola Company` khusus Super
+  Admin, dan `Pengaturan`). Seluruh sub-halaman pengaturan (`Profil & Keamanan`,
+  `Fitur Usaha`, `Akun Pengguna`, `Aktivitas`) disatukan dalam satu halaman
+  `Pengaturan` berbasis tab agar pengguna tidak berpindah-pindah halaman secara
+  membingungkan, sambil tetap mempertahankan proteksi rute langsung di
+  `src/routes/index.tsx`.
 - **Perbaikan tema terang/gelap:** Menambahkan `@custom-variant dark` di
   `src/App.css`, menghapus `class="dark"` statis di `index.html`, dan
   menyelaraskan inisialisasi kelas `.dark` di `src/store/themeStore.ts` agar
   mode terang dan gelap konsisten di seluruh halaman.
-- **Tata letak responsif layar lebar hingga penuh:** Menambahkan kerangka
-  `src/layouts/AppLayout.tsx` dengan sidebar navigasi persisten pada layar
-  desktop (`lg:`) serta drawer responsif untuk layar kecil, top bar dengan jam
-  lokal dan tombol tema, serta grid 12-kolom pada halaman formulir + tabel
-  (`Akun Company`, `Kelola Company`, `Pengaturan`) dan grid kartu 1–3 kolom
-  pada `Dashboard` dan `Fitur Company`.
-- **Pembaruan visual & komponen:** Menambahkan `src/common/components/button/Button.tsx`
-  dengan varian warna yang lebih hidup (`indigo`/`blue` utama, `emerald` sukses,
-  `rose` bahaya), memperluas ikon di `src/common/components/icons/icon.tsx`,
-  memperbarui halaman `Login` menjadi layout split-screen responsif pada layar
-  lebar, mengganti checkbox fitur menjadi toggle switch modern, serta memformat
-  detail log aktivitas menjadi badge yang mudah dibaca tanpa mengubah alur
-  backend/Tauri `invoke`.
+- **Tata letak sederhana & responsif:** Tampilan dibuat bersih dan lega dengan
+  grid responsif untuk layar kecil hingga penuh (`lg:`/`xl:`), tombol konsisten
+  di `src/common/components/button/Button.tsx`, toggle switch pada `Fitur Usaha`,
+  badge status/peran berwarna pada `Akun Company` dan `Kelola Company`, serta
+  detail log aktivitas yang mudah dibaca tanpa mengubah alur backend/Tauri
+  `invoke`.
 
 **Batas kerja saat ini:** berhenti setelah Tahap 1 sesuai permintaan. Jangan
 mulai Tahap 2 sebelum pengguna menjalankan server MariaDB uji lokal dan

@@ -91,7 +91,6 @@ export default function SuperAdminCompaniesPage() {
         <AppLayout
             title="Kelola Company"
             subtitle="Daftarkan, aktifkan, atau nonaktifkan company"
-            backTo="/"
         >
             <div className="space-y-6">
                 {error && (
