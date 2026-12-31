@@ -107,6 +107,8 @@ initialize_superadmin() {
     local db_password=$2
     local jwt_secret=$3
 
+    echo "DEBUG: db_username=$db_username db_password=${db_password:0:4}... jwt_secret=${jwt_secret:0:8}..." >&2
+
     read -rp "Username Super Admin [admin-utama]: " username
     username=${username:-admin-utama}
 
@@ -209,11 +211,11 @@ if ! test_api; then
     echo "Memulai server API di background..."
     pushd "$SERVER_DIR" >/dev/null
     cargo run --bin nexus-pos-server > /tmp/nexus-pos-server.log 2>&1 &
-    local server_pid=$!
+    server_pid=$!
     popd >/dev/null
 
     echo "Menunggu API siap; build Rust pertama butuh beberapa menit..."
-    local attempt=0
+    attempt=0
     while [[ $attempt -lt 180 ]]; do
         if test_api; then
             echo "API siap!"
