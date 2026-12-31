@@ -1,82 +1,104 @@
-import Header from '../common/components/header';
-import { useThemeStore } from '../store/themeStore';
-import { IconRenderer } from '../common/components/icons/IconRenderer';
-import { menus_cashier } from '../common/const';
 import { useNavigate } from 'react-router-dom';
-import EndShift from '../common/components/button/end_shift';
+import Header from '../common/components/header';
+import { useAuthStore } from '../store/useAuthStore';
+import { useThemeStore } from '../store/themeStore';
+
+const roleLabels = {
+    owner: 'Owner',
+    admin: 'Admin / Manajer',
+    cashier: 'Kasir',
+    warehouse: 'Gudang',
+    super_admin: 'Super Admin',
+} as const;
+
+const businessLabels: Record<string, string> = {
+    retail: 'Retail umum',
+    fashion: 'Fashion',
+    food_beverage: 'F&B',
+    electronics: 'Elektronik dan HP',
+    building_automotive: 'Bangunan, sparepart, dan bengkel',
+    pharmacy: 'Apotek / toko obat',
+    services: 'Jasa',
+    other: 'Lainnya',
+};
 
 export default function Dashboard() {
-  const { isDark } = useThemeStore();
-  const navigate = useNavigate();
+    const { isDark } = useThemeStore();
+    const navigate = useNavigate();
+    const session = useAuthStore((state) => state.session);
+    if (!session) return null;
 
-  return (
-    <>
-      <div className={`
-          min-h-screen w-full transition-colors duration-500 flex flex-col items-center p-6 md:p-10 font-sans overflow-x-hidden relative
-          ${isDark ? 'bg-[#0f172a]' : 'bg-slate-50'}
-        `}>
-        <Header />
+    const activeFeatures = Object.values(session.features).filter(Boolean).length;
+    const isSuperAdmin = session.role === 'super_admin';
 
-        {/* Grid Menu */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-5 w-full max-w-[95%] z-10">
-          {menus_cashier.map((menu: any) => (
-            <button
-              onClick={() => navigate(menu?.link)}
-              key={menu.id}
-              className={`
-              ${menu.color} group relative overflow-hidden cursor-pointer rounded-[2rem] p-6 
-              transition-all duration-300 hover:-translate-y-2 hover:brightness-110 active:scale-95 
-              flex flex-col items-center justify-center min-h-[220px]
-              shadow-xl ${isDark ? 'shadow-black/20' : 'shadow-slate-300'}
-            `}
-            >
-              {/* Glossy & Pattern Overlay */}
-              <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent opacity-30"></div>
-              <div className="absolute -right-4 -top-4 w-24 h-24 bg-white/5 rounded-full group-hover:scale-150 transition-transform duration-700"></div>
+    return (
+        <main className={`min-h-screen p-6 transition-colors md:p-10 ${isDark ? 'bg-[#0f172a]' : 'bg-slate-50'}`}>
+            <Header />
+            <section className="mx-auto w-full max-w-6xl">
+                <div className={`rounded-3xl border p-8 shadow-xl md:p-10 ${isDark ? 'border-slate-700 bg-slate-800/70' : 'border-slate-200 bg-white'}`}>
+                    <p className="text-sm font-bold uppercase tracking-widest text-blue-600">Ringkasan akun</p>
+                    <h2 className={`mt-3 text-3xl font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                        Halo, {session.displayName}
+                    </h2>
+                    <p className="mt-2 text-slate-500">
+                        {isSuperAdmin
+                            ? 'Kelola pendaftaran dan status company.'
+                            : 'Akun dan hak akses Anda sudah diverifikasi oleh server.'}
+                    </p>
 
-              {/* Icon Container */}
-              <div className="mb-5 p-4 bg-black/20 rounded-2xl group-hover:bg-white group-hover:text-slate-900 transition-all duration-300 text-5xl text-white">
-                {/* {menu.icon} */}
-                <IconRenderer
-                  lib='hi'
-                  name={menu?.icon}
-                  size={35}
-                />
-              </div>
+                    <dl className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                        {[
+                            ['Peran', roleLabels[session.role]],
+                            ['Company', session.company?.name ?? 'Pengelola aplikasi'],
+                            ['Jenis usaha', session.company ? businessLabels[session.company.businessType] : 'Lintas company'],
+                            ['Kode company', session.company?.code ?? '—'],
+                            ['Fitur aktif', isSuperAdmin ? '—' : `${activeFeatures} fitur`],
+                            ['Masa sesi', new Date(session.expiresAt * 1000).toLocaleTimeString('id-ID')],
+                        ].map(([label, value]) => (
+                            <div key={label} className={`rounded-2xl p-5 ${isDark ? 'bg-slate-900/70' : 'bg-slate-50'}`}>
+                                <dt className="text-xs font-bold uppercase tracking-wider text-slate-500">{label}</dt>
+                                <dd className={`mt-2 font-bold ${isDark ? 'text-white' : 'text-slate-800'}`}>{value}</dd>
+                            </div>
+                        ))}
+                    </dl>
 
-              <div className="text-center z-10">
-                <h3 className="text-lg font-black tracking-wide text-white mb-1 uppercase italic">
-                  {menu.title}
-                </h3>
-                <p className="text-[11px] text-white/70 font-bold uppercase tracking-tighter">
-                  {menu.desc}
+                    <div className="mt-8 flex flex-wrap gap-3">
+                        {isSuperAdmin && (
+                            <button
+                                onClick={() => navigate('/super-admin')}
+                                className="rounded-xl bg-blue-600 px-5 py-3 font-bold text-white hover:bg-blue-700"
+                            >
+                                Kelola company
+                            </button>
+                        )}
+                        {session.role === 'owner' && (
+                            <button
+                                onClick={() => navigate('/settings/features')}
+                                className="rounded-xl bg-blue-600 px-5 py-3 font-bold text-white hover:bg-blue-700"
+                            >
+                                Atur fitur usaha
+                            </button>
+                        )}
+                        {['owner', 'admin'].includes(session.role) && (
+                            <button
+                                onClick={() => navigate('/settings/users')}
+                                className={`rounded-xl px-5 py-3 font-bold ${isDark ? 'bg-slate-700 text-white' : 'bg-slate-100 text-slate-700'}`}
+                            >
+                                Kelola pengguna
+                            </button>
+                        )}
+                        <button
+                            onClick={() => navigate('/settings')}
+                            className={`rounded-xl px-5 py-3 font-bold ${isDark ? 'bg-slate-700 text-white' : 'bg-slate-100 text-slate-700'}`}
+                        >
+                            Pengaturan akun
+                        </button>
+                    </div>
+                </div>
+                <p className="mt-6 text-center text-sm text-slate-500">
+                    Modul transaksi dan inventori belum tersedia pada versi ini.
                 </p>
-              </div>
-            </button>
-          ))}
-        </div>
-
-        <EndShift />
-
-        {/* Background Decor: Kita sesuaikan warnanya agar masuk di kedua tema */}
-        <div className={`
-        absolute top-0 left-1/2 -translate-x-1/2 w-full h-[600px] blur-[120px] -z-0 pointer-events-none transition-opacity duration-1000
-        ${isDark ? 'bg-blue-600/5 opacity-100' : 'bg-blue-400/10 opacity-50'}
-      `}></div>
-      </div>
-    </>
-  );
+            </section>
+        </main>
+    );
 }
-
-
-// const menus = [
-//   { id: 'pos', title: 'PENJUALAN', desc: 'Scan & Transaksi Baru', icon: <HiOutlineShoppingCart />, color: 'bg-blue-600' },
-//   { id: 'pembelian', title: 'PEMBELIAN', desc: 'Input Barang Masuk', icon: <HiOutlineDownload />, color: 'bg-emerald-600' },
-//   { id: 'stok', title: 'CEK STOK', desc: 'Lihat Sisa Inventaris', icon: <HiOutlineArchive />, color: 'bg-purple-600' },
-//   { id: 'member', title: 'MEMBER', desc: 'Data & Poin Pelanggan', icon: <HiOutlineUserGroup />, color: 'bg-pink-600' },
-//   { id: 'produk', title: 'KATALOG', desc: 'Daftar Harga Produk', icon: <HiOutlineCollection />, color: 'bg-orange-500' },
-//   { id: 'topup', title: 'TOP UP', desc: 'E-Wallet & Saldo', icon: <HiOutlineLightningBolt />, color: 'bg-amber-500' },
-//   { id: 'riwayat', title: 'RIWAYAT', desc: 'Cetak Ulang & Retur', icon: <HiOutlineClipboardList />, color: 'bg-slate-600' },
-//   { id: 'shift', title: 'SHIFT', desc: 'Buka / Tutup Kasir', icon: <HiOutlineKey />, color: 'bg-rose-600' },
-//   { id: 'setting', title: 'SETTING', desc: 'Printer & Perangkat', icon: <HiOutlineCog />, color: 'bg-slate-800' },
-// ];

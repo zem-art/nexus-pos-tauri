@@ -1,142 +1,175 @@
-import { useAuthStore } from "../store/useAuthStore";
-import { useThemeStore } from "../store/themeStore";
-import { useNavigate } from "react-router-dom";
-import { IconRenderer } from "../common/components/icons/IconRenderer";
-import { name_apps, version_apps } from "../common/const";
+import { type FormEvent, useState } from 'react';
+import { invoke } from '@tauri-apps/api/core';
+import { useNavigate } from 'react-router-dom';
+import { IconRenderer } from '../common/components/icons/IconRenderer';
+import { useAuthStore } from '../store/useAuthStore';
+import { useThemeStore } from '../store/themeStore';
+
+const roleNames = {
+    owner: 'Owner',
+    admin: 'Admin / Manajer',
+    cashier: 'Kasir',
+    warehouse: 'Gudang',
+    super_admin: 'Super Admin',
+} as const;
 
 export default function SettingsPage() {
     const navigate = useNavigate();
     const { isDark, toggleTheme } = useThemeStore();
-    const { isAuthenticated, logout } = useAuthStore();
+    const session = useAuthStore((state) => state.session);
+    const logout = useAuthStore((state) => state.logout);
+    const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '' });
+    const [passwordError, setPasswordError] = useState<string | null>(null);
+    const [passwordSaved, setPasswordSaved] = useState(false);
+    const [savingPassword, setSavingPassword] = useState(false);
 
-    // Style kartu disesuaikan dengan screenshot dashboard kamu
-    const cardBase = "relative overflow-hidden rounded-[2rem] p-8 transition-all duration-300 hover:-translate-y-1 shadow-xl";
-    const glassEffect = isDark ? "bg-slate-800/40 border border-white/10 backdrop-blur-md" : "bg-white border border-slate-200 shadow-slate-200";
+    if (!session) return null;
+
+    const handleLogout = async () => {
+        try {
+            await logout();
+            await navigate('/login', { replace: true });
+        } catch (error) {
+            window.alert(`Sesi lokal dihapus, tetapi ada kesalahan saat logout: ${String(error)}`);
+            await navigate('/login', { replace: true });
+        }
+    };
+
+    const changePassword = async (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        setPasswordError(null);
+        setPasswordSaved(false);
+        if (passwordForm.newPassword.length < 12) {
+            setPasswordError('Password baru minimal 12 karakter.');
+            return;
+        }
+        setSavingPassword(true);
+        try {
+            await invoke(
+                session.role === 'super_admin' ? 'change_superadmin_password' : 'change_password',
+                passwordForm,
+            );
+            setPasswordForm({ currentPassword: '', newPassword: '' });
+            setPasswordSaved(true);
+        } catch (error) {
+            setPasswordError(String(error));
+        } finally {
+            setSavingPassword(false);
+        }
+    };
 
     return (
-        <div className={`min-h-screen w-full p-8 transition-colors duration-500 ${isDark ? 'bg-[#0f172a]' : 'bg-slate-50'}`}>
-
-            {/* Header Area */}
-            <div className="flex items-center justify-between mb-12">
-                <div className="flex items-center gap-6">
+        <main className={`min-h-screen p-6 transition-colors md:p-10 ${isDark ? 'bg-[#0f172a]' : 'bg-slate-50'}`}>
+            <div className="mx-auto max-w-5xl">
+                <header className="mb-8 flex items-center gap-4">
                     <button
                         onClick={() => navigate('/')}
-                        className={`cursor-pointer p-4 rounded-2xl transition-all active:scale-90 ${isDark ? 'bg-white/5 text-white hover:bg-white/10' : 'bg-white text-slate-800 shadow-lg hover:bg-gray-200'}`}
+                        aria-label="Kembali ke ringkasan"
+                        className={`rounded-xl p-3 ${isDark ? 'bg-slate-800 text-white' : 'bg-white text-slate-800 shadow'}`}
                     >
-                        <IconRenderer lib="hi" name="HiOutlineArrowLeft" size={24} />
+                        <IconRenderer lib="hi" name="HiOutlineArrowLeft" />
                     </button>
                     <div>
-                        <h1 className={`text-3xl font-black uppercase italic tracking-widest ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                            System Settings
-                        </h1>
-                        <p className="text-blue-500 font-bold text-xs tracking-tighter uppercase">{name_apps?.toUpperCase()} Engine {version_apps}</p>
+                        <h1 className={`text-2xl font-black uppercase ${isDark ? 'text-white' : 'text-slate-900'}`}>Pengaturan</h1>
+                        <p className="text-sm text-slate-500">Profil dan preferensi aplikasi</p>
                     </div>
-                </div>
-            </div>
+                </header>
 
-            {/* Settings Bento Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <section className={`rounded-3xl border p-6 shadow-lg md:p-8 ${isDark ? 'border-slate-700 bg-slate-800/70' : 'border-slate-200 bg-white'}`}>
+                    <h2 className={`text-lg font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>Profil aktif</h2>
+                    <dl className="mt-5 grid gap-5 sm:grid-cols-2">
+                        <div>
+                            <dt className="text-xs font-bold uppercase text-slate-500">Nama</dt>
+                            <dd className={`mt-1 font-semibold ${isDark ? 'text-white' : 'text-slate-800'}`}>{session.displayName}</dd>
+                        </div>
+                        <div>
+                            <dt className="text-xs font-bold uppercase text-slate-500">Username</dt>
+                            <dd className={`mt-1 font-semibold ${isDark ? 'text-white' : 'text-slate-800'}`}>{session.username}</dd>
+                        </div>
+                        <div>
+                            <dt className="text-xs font-bold uppercase text-slate-500">Peran</dt>
+                            <dd className={`mt-1 font-semibold ${isDark ? 'text-white' : 'text-slate-800'}`}>{roleNames[session.role]}</dd>
+                        </div>
+                        <div>
+                            <dt className="text-xs font-bold uppercase text-slate-500">Company</dt>
+                            <dd className={`mt-1 font-semibold ${isDark ? 'text-white' : 'text-slate-800'}`}>
+                                {session.company ? `${session.company.name} (${session.company.code})` : 'Pengelola aplikasi'}
+                            </dd>
+                        </div>
+                    </dl>
+                </section>
 
-                {/* User Profile Card */}
-                <div className={`${cardBase} ${glassEffect} md:col-span-2 flex items-center gap-8`}>
-                    <div className="p-6 bg-blue-500/20 rounded-[1.5rem] text-blue-400">
-                        <IconRenderer lib="hi" name="HiOutlineUserCircle" size={60} />
+                <section className={`mt-5 flex flex-wrap items-center justify-between gap-4 rounded-3xl border p-6 ${isDark ? 'border-slate-700 bg-slate-800/70' : 'border-slate-200 bg-white'}`}>
+                    <div>
+                        <h2 className={`font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>Tampilan</h2>
+                        <p className="mt-1 text-sm text-slate-500">Tema saat ini: {isDark ? 'Gelap' : 'Terang'}</p>
                     </div>
-                    <div className="flex-1">
-                        <h3 className={`text-xl font-black uppercase italic mb-1 ${isDark ? 'text-white' : 'text-slate-800'}`}>Profil Petugas</h3>
-                        <p className={`${isDark ? 'text-white/60' : 'text-slate-500'} font-bold text-sm uppercase`}>
-                            Status: <span className="text-green-500">Online</span>
-                        </p>
-                        <button
-                            onClick={logout}
-                            className="cursor-pointer mt-6 flex items-center gap-2 px-6 py-3 bg-red-500 text-white rounded-xl font-black uppercase italic text-xs tracking-widest hover:brightness-110 transition-all"
-                        >
-                            <IconRenderer lib="hi" name="HiOutlineLogout" size={18} /> Logout
+                    <button onClick={toggleTheme} className="rounded-xl bg-slate-100 px-4 py-3 font-bold text-slate-800 dark:bg-slate-700 dark:text-white">
+                        Ganti tema
+                    </button>
+                </section>
+
+                {session.role === 'owner' && (
+                    <section className={`mt-5 flex flex-wrap items-center justify-between gap-4 rounded-3xl border p-6 ${isDark ? 'border-slate-700 bg-slate-800/70' : 'border-slate-200 bg-white'}`}>
+                        <div>
+                            <h2 className={`font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>Fitur usaha</h2>
+                            <p className="mt-1 text-sm text-slate-500">Atur modul yang relevan tanpa menghapus datanya.</p>
+                        </div>
+                        <button onClick={() => navigate('/settings/features')} className="rounded-xl bg-blue-600 px-4 py-3 font-bold text-white">
+                            Kelola fitur
                         </button>
-                    </div>
-                </div>
-
-                {/* Appearance/Theme Card */}
-                <div
-                    onClick={toggleTheme}
-                    className={`${cardBase} cursor-pointer flex flex-col items-center justify-center text-center ${isDark ? 'bg-purple-600' : 'bg-orange-500'}`}
-                >
-                    <div className="mb-4 p-4 bg-black/20 rounded-2xl text-white">
-                        <IconRenderer lib="hi" name="HiOutlineColorSwatch" size={40} />
-                    </div>
-                    <h3 className="text-lg font-black text-white uppercase italic">Tampilan</h3>
-                    <p className="text-white/70 text-[10px] font-bold uppercase tracking-widest">
-                        {isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-                    </p>
-                </div>
-
-                {/* System Info Card */}
-                <div className={`${cardBase} ${glassEffect} md:col-span-3`}>
-                    <div className="flex items-center gap-4 mb-6">
-                        <IconRenderer lib="hi" name="HiOutlineInformationCircle" className="text-orange-500" size={24} />
-                        <h3 className={`text-lg font-black uppercase italic ${isDark ? 'text-white' : 'text-slate-800'}`}>Informasi Perangkat</h3>
-                    </div>
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
+                    </section>
+                )}
+                {['owner', 'admin'].includes(session.role) && (
+                    <section className={`mt-5 flex flex-wrap items-center justify-between gap-4 rounded-3xl border p-6 ${isDark ? 'border-slate-700 bg-slate-800/70' : 'border-slate-200 bg-white'}`}>
                         <div>
-                            <span className="text-[10px] font-black text-blue-500 uppercase tracking-widest">Station ID</span>
-                            <p className={`font-bold ${isDark ? 'text-white' : 'text-slate-700'}`}>KASIR-01</p>
+                            <h2 className={`font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>Pengguna</h2>
+                            <p className="mt-1 text-sm text-slate-500">Kelola akun dan peran dalam company ini.</p>
                         </div>
-                        <div>
-                            <span className="text-[10px] font-black text-blue-500 uppercase tracking-widest">Versi Engine</span>
-                            <p className={`font-bold ${isDark ? 'text-white' : 'text-slate-700'}`}>{version_apps}-Stable</p>
-                        </div>
-                        <div>
-                            <span className="text-[10px] font-black text-blue-500 uppercase tracking-widest">Build Target</span>
-                            <p className={`font-bold ${isDark ? 'text-white' : 'text-slate-700'}`}>Tauri x64</p>
-                        </div>
-                        <div>
-                            <span className="text-[10px] font-black text-blue-500 uppercase tracking-widest">DB Status</span>
-                            <p className="text-orange-500 font-bold uppercase italic animate-pulse">Disconnected</p>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Hardware & Printer Card */}
-                <div className={`${cardBase} ${glassEffect} md:col-span-3`}>
-                    <div className="flex items-center justify-between mb-6">
-                        <div className="flex items-center gap-4">
-                            <IconRenderer lib="hi" name="HiOutlinePrinter" className="text-green-500" size={24} />
-                            <h3 className={`text-lg font-black uppercase italic ${isDark ? 'text-white' : 'text-slate-800'}`}>
-                                Printer & Perangkat
-                            </h3>
-                        </div>
-                        <button className="px-4 py-1 bg-green-500/10 text-green-500 text-[10px] font-black uppercase rounded-full border border-green-500/20 hover:bg-green-500 hover:text-white transition-all cursor-pointer">
-                            Cek Koneksi
+                        <button onClick={() => navigate('/settings/users')} className="rounded-xl bg-blue-600 px-4 py-3 font-bold text-white">
+                            Kelola pengguna
                         </button>
-                    </div>
+                    </section>
+                )}
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        {/* Status Printer Struk */}
-                        <div className={`p-4 rounded-2xl flex items-center justify-between ${isDark ? 'bg-black/20' : 'bg-slate-50 border border-slate-100'}`}>
-                            <div className="flex items-center gap-3">
-                                <IconRenderer lib="hi" name="HiOutlineTicket" size={20} className={isDark ? 'text-white/40' : 'text-slate-400'} />
-                                <span className={`text-xs font-bold uppercase ${isDark ? 'text-white/70' : 'text-slate-600'}`}>Printer Thermal (80mm)</span>
-                            </div>
-                            <span className="flex items-center gap-1.5 text-[10px] font-black text-red-500 uppercase">
-                                <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse"></div>
-                                Offline
-                            </span>
+                {['owner', 'admin'].includes(session.role) && (
+                    <section className={`mt-5 flex flex-wrap items-center justify-between gap-4 rounded-3xl border p-6 ${isDark ? 'border-slate-700 bg-slate-800/70' : 'border-slate-200 bg-white'}`}>
+                        <div>
+                            <h2 className={`font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>Aktivitas company</h2>
+                            <p className="mt-1 text-sm text-slate-500">Login dan perubahan penting yang dicatat server.</p>
                         </div>
+                        <button onClick={() => navigate('/settings/activity')} className="rounded-xl bg-blue-600 px-4 py-3 font-bold text-white">
+                            Lihat aktivitas
+                        </button>
+                    </section>
+                )}
 
-                        {/* Status Cash Drawer */}
-                        <div className={`p-4 rounded-2xl flex items-center justify-between ${isDark ? 'bg-black/20' : 'bg-slate-50 border border-slate-100'}`}>
-                            <div className="flex items-center gap-3">
-                                <IconRenderer lib="hi" name="HiOutlineDatabase" size={20} className={isDark ? 'text-white/40' : 'text-slate-400'} />
-                                <span className={`text-xs font-bold uppercase ${isDark ? 'text-white/70' : 'text-slate-600'}`}>Cash Drawer (RJ11)</span>
-                            </div>
-                            <span className="flex items-center gap-1.5 text-[10px] font-black text-green-500 uppercase">
-                                <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                                Ready
-                            </span>
-                        </div>
-                    </div>
-                </div>
+                {session.company && (
+                <section className={`mt-5 rounded-3xl border p-6 ${isDark ? 'border-slate-700 bg-slate-800/70' : 'border-slate-200 bg-white'}`}>
+                    <h2 className={`font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>Ganti password</h2>
+                    <p className="mt-1 text-sm text-slate-500">Password disimpan sebagai hash di server, bukan di perangkat.</p>
+                    {passwordError && <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{passwordError}</p>}
+                    {passwordSaved && <p role="status" className="mt-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">Password berhasil diperbarui.</p>}
+                    <form onSubmit={changePassword} className="mt-5 grid gap-4 sm:grid-cols-2">
+                        <label className="space-y-2 text-sm font-semibold text-slate-600 dark:text-slate-300">
+                            Password saat ini
+                            <input required type="password" autoComplete="current-password" value={passwordForm.currentPassword} onChange={(event) => setPasswordForm({ ...passwordForm, currentPassword: event.target.value })} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
+                        </label>
+                        <label className="space-y-2 text-sm font-semibold text-slate-600 dark:text-slate-300">
+                            Password baru (min. 12 karakter)
+                            <input required minLength={12} maxLength={256} type="password" autoComplete="new-password" value={passwordForm.newPassword} onChange={(event) => setPasswordForm({ ...passwordForm, newPassword: event.target.value })} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
+                        </label>
+                        <button type="submit" disabled={savingPassword} className="rounded-xl bg-blue-600 px-5 py-3 font-bold text-white disabled:opacity-60">
+                            {savingPassword ? 'Menyimpan…' : 'Simpan password'}
+                        </button>
+                    </form>
+                </section>
+                )}
+
+                <button onClick={() => void handleLogout()} className="mt-6 rounded-xl bg-red-600 px-5 py-3 font-bold text-white hover:bg-red-700">
+                    Keluar
+                </button>
             </div>
-        </div>
+        </main>
     );
 }
