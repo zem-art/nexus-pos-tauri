@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Source cargo if available
+[[ -f "$HOME/.cargo/env" ]] && source "$HOME/.cargo/env"
+
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SERVER_DIR="$REPO_ROOT/server"
 ENV_FILE="$SERVER_DIR/.env"
@@ -53,8 +56,6 @@ initialize_local_mariadb() {
     local temp_dir
     temp_dir=$(mktemp -d -t nexus-pos-setup.XXXXXXXXXX)
     chmod 700 "$temp_dir"
-    
-    trap 'rm -rf "$temp_dir"' EXIT
 
     local defaults_file="$temp_dir/client.cnf"
     local sql_file="$temp_dir/setup.sql"
@@ -91,9 +92,11 @@ EOF
     if [[ $sql_exit -ne 0 ]]; then
         echo "ERROR: Pembuatan database/user gagal:" >&2
         echo "$sql_output" >&2
+        rm -rf "$temp_dir"
         exit 1
     fi
 
+    rm -rf "$temp_dir"
     echo "$db_username|$db_password|$jwt_secret"
 }
 
@@ -128,6 +131,11 @@ initialize_superadmin() {
     export JWT_SECRET="$jwt_secret"
     export NEXUS_BIND="127.0.0.1:8080"
     export NEXUS_ALLOWED_ORIGINS="http://localhost:1420,tauri://localhost,http://tauri.localhost"
+
+    if ! command -v cargo &>/dev/null; then
+        echo "ERROR: cargo tidak ditemukan. Install Rust: curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh" >&2
+        exit 1
+    fi
 
     pushd "$SERVER_DIR" >/dev/null
     if ! cargo run --bin bootstrap_superadmin; then
