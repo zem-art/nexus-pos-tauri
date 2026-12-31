@@ -1,6 +1,7 @@
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { Button } from '../../common/components/button/Button';
+import { PasswordField } from '../../common/components/form/PasswordField';
 import { IconRenderer } from '../../common/components/icons/IconRenderer';
 import { type CompanyRole, useAuthStore } from '../../store/useAuthStore';
 import SettingsPage from '../settings';
@@ -111,8 +112,8 @@ export function CompanyUsersPanel() {
                     <h2 className="text-base font-bold text-slate-900 dark:text-white">Tambah Akun</h2>
                     <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Buat akun baru sesuai peran</p>
 
-                    <form onSubmit={createUser} className="mt-4 space-y-3.5">
-                        <label className="block space-y-1 text-sm font-semibold text-slate-700 dark:text-slate-200">
+                    <form onSubmit={createUser} className="mt-4 space-y-4">
+                        <label className="flex flex-col gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
                             <span>Username</span>
                             <input
                                 required
@@ -125,7 +126,7 @@ export function CompanyUsersPanel() {
                                 className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                             />
                         </label>
-                        <label className="block space-y-1 text-sm font-semibold text-slate-700 dark:text-slate-200">
+                        <label className="flex flex-col gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
                             <span>Nama pengguna</span>
                             <input
                                 required
@@ -137,7 +138,7 @@ export function CompanyUsersPanel() {
                                 className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                             />
                         </label>
-                        <label className="block space-y-1 text-sm font-semibold text-slate-700 dark:text-slate-200">
+                        <label className="flex flex-col gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
                             <span>Peran</span>
                             <select
                                 value={form.role}
@@ -149,20 +150,12 @@ export function CompanyUsersPanel() {
                                 <option value="warehouse">Gudang</option>
                             </select>
                         </label>
-                        <label className="block space-y-1 text-sm font-semibold text-slate-700 dark:text-slate-200">
-                            <span>Password awal (min. 12 karakter)</span>
-                            <input
-                                required
-                                minLength={12}
-                                maxLength={256}
-                                type="password"
-                                autoComplete="new-password"
-                                placeholder="Minimal 12 karakter"
-                                value={form.password}
-                                onChange={(event) => setForm({ ...form, password: event.target.value })}
-                                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                            />
-                        </label>
+                        <PasswordField
+                            label="Password awal (min. 12 karakter)"
+                            value={form.password}
+                            onChange={(password) => setForm({ ...form, password })}
+                            allowGenerate
+                        />
                         <Button
                             type="submit"
                             disabled={saving}

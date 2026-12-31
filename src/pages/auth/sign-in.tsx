@@ -116,7 +116,7 @@ export default function LoginPage() {
 
                     <form onSubmit={handleSubmit} className="mt-5 space-y-4">
                         {mode === 'company' && (
-                            <label className="block space-y-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200">
+                            <label className="flex flex-col gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
                                 <span>Kode company</span>
                                 <input
                                     autoComplete="organization"
@@ -127,7 +127,7 @@ export default function LoginPage() {
                                 />
                             </label>
                         )}
-                        <label className="block space-y-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200">
+                        <label className="flex flex-col gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
                             <span>Username</span>
                             <input
                                 autoComplete="username"
@@ -137,7 +137,7 @@ export default function LoginPage() {
                                 className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                             />
                         </label>
-                        <label className="block space-y-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200">
+                        <label className="flex flex-col gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
                             <span>Password</span>
                             <span className="relative block">
                                 <input

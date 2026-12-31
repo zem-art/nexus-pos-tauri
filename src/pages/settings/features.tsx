@@ -113,7 +113,7 @@ export function CompanyFeaturesPanel() {
             )}
 
             <section className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 sm:flex-row sm:items-end dark:border-slate-800 dark:bg-slate-900">
-                <label className="block flex-1 space-y-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200">
+                <label className="flex flex-1 flex-col gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
                     <span>Jenis Usaha</span>
                     <select
                         value={businessType}

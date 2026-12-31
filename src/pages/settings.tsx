@@ -2,6 +2,7 @@ import { type FormEvent, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../common/components/button/Button';
+import { PasswordField } from '../common/components/form/PasswordField';
 import { IconRenderer } from '../common/components/icons/IconRenderer';
 import AppLayout from '../layouts/AppLayout';
 import { useThemeStore } from '../store/themeStore';
@@ -159,32 +160,21 @@ export default function SettingsPage({ initialTab = 'profile' }: { initialTab?: 
                                 )}
 
                                 <form onSubmit={changePassword} className="mt-4 grid gap-4 sm:grid-cols-2">
-                                    <label className="space-y-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200">
-                                        <span>Password saat ini</span>
-                                        <input
-                                            required
-                                            type="password"
-                                            autoComplete="current-password"
-                                            placeholder="••••••••••••"
-                                            value={passwordForm.currentPassword}
-                                            onChange={(event) => setPasswordForm({ ...passwordForm, currentPassword: event.target.value })}
-                                            className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                                        />
-                                    </label>
-                                    <label className="space-y-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200">
-                                        <span>Password baru (min. 12 karakter)</span>
-                                        <input
-                                            required
-                                            minLength={12}
-                                            maxLength={256}
-                                            type="password"
-                                            autoComplete="new-password"
-                                            placeholder="Minimal 12 karakter"
-                                            value={passwordForm.newPassword}
-                                            onChange={(event) => setPasswordForm({ ...passwordForm, newPassword: event.target.value })}
-                                            className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-500 focus:bg-white dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                                        />
-                                    </label>
+                                    <PasswordField
+                                        label="Password saat ini"
+                                        autoComplete="current-password"
+                                        placeholder="••••••••••••"
+                                        minLength={1}
+                                        value={passwordForm.currentPassword}
+                                        onChange={(currentPassword) => setPasswordForm({ ...passwordForm, currentPassword })}
+                                    />
+                                    <PasswordField
+                                        label="Password baru (min. 12 karakter)"
+                                        autoComplete="new-password"
+                                        value={passwordForm.newPassword}
+                                        onChange={(newPassword) => setPasswordForm({ ...passwordForm, newPassword })}
+                                        allowGenerate
+                                    />
                                     <div className="sm:col-span-2">
                                         <Button type="submit" disabled={savingPassword}>
                                             {savingPassword ? 'Menyimpan…' : 'Simpan password'}

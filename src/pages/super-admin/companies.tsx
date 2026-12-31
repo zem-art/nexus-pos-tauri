@@ -1,6 +1,7 @@
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { Button } from '../../common/components/button/Button';
+import { PasswordField } from '../../common/components/form/PasswordField';
 import { IconRenderer } from '../../common/components/icons/IconRenderer';
 import AppLayout from '../../layouts/AppLayout';
 import { type CompanyRecord } from '../../store/useAuthStore';
@@ -118,7 +119,7 @@ export default function SuperAdminCompaniesPage() {
                         </div>
 
                         <form onSubmit={createCompany} className="mt-5 grid gap-4 sm:grid-cols-2">
-                            <label className="space-y-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200">
+                            <label className="flex flex-col gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
                                 <span>Kode company</span>
                                 <input
                                     required
@@ -130,7 +131,7 @@ export default function SuperAdminCompaniesPage() {
                                     className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm text-slate-900 outline-none transition focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/15 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                                 />
                             </label>
-                            <label className="space-y-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200">
+                            <label className="flex flex-col gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
                                 <span>Nama company</span>
                                 <input
                                     required
@@ -142,7 +143,7 @@ export default function SuperAdminCompaniesPage() {
                                     className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm text-slate-900 outline-none transition focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/15 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                                 />
                             </label>
-                            <label className="space-y-1.5 text-sm font-semibold text-slate-700 sm:col-span-2 dark:text-slate-200">
+                            <label className="flex flex-col gap-2 text-sm font-semibold text-slate-700 sm:col-span-2 dark:text-slate-200">
                                 <span>Jenis usaha</span>
                                 <select
                                     value={form.businessType}
@@ -154,7 +155,7 @@ export default function SuperAdminCompaniesPage() {
                                     ))}
                                 </select>
                             </label>
-                            <label className="space-y-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200">
+                            <label className="flex flex-col gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
                                 <span>Username Owner</span>
                                 <input
                                     required
@@ -167,7 +168,7 @@ export default function SuperAdminCompaniesPage() {
                                     className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm text-slate-900 outline-none transition focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/15 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                                 />
                             </label>
-                            <label className="space-y-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200">
+                            <label className="flex flex-col gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
                                 <span>Nama Owner</span>
                                 <input
                                     required
@@ -179,20 +180,14 @@ export default function SuperAdminCompaniesPage() {
                                     className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm text-slate-900 outline-none transition focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/15 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                                 />
                             </label>
-                            <label className="space-y-1.5 text-sm font-semibold text-slate-700 sm:col-span-2 dark:text-slate-200">
-                                <span>Password awal Owner (min. 12 karakter)</span>
-                                <input
-                                    required
-                                    minLength={12}
-                                    maxLength={256}
-                                    type="password"
-                                    autoComplete="new-password"
-                                    placeholder="Minimal 12 karakter"
+                            <div className="sm:col-span-2">
+                                <PasswordField
+                                    label="Password awal Owner (min. 12 karakter)"
                                     value={form.ownerPassword}
-                                    onChange={(event) => setForm({ ...form, ownerPassword: event.target.value })}
-                                    className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm text-slate-900 outline-none transition focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/15 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                                    onChange={(ownerPassword) => setForm({ ...form, ownerPassword })}
+                                    allowGenerate
                                 />
-                            </label>
+                            </div>
                             <div className="sm:col-span-2">
                                 <Button
                                     type="submit"
