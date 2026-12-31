@@ -162,13 +162,9 @@ EOF
     unset NEXUS_SUPERADMIN_USERNAME NEXUS_SUPERADMIN_NAME NEXUS_SUPERADMIN_PASSWORD
     echo "Bootstrap selesai untuk $username" >&2
 }
-    chmod 600 "$ENV_FILE"
-
-    unset NEXUS_SUPERADMIN_USERNAME NEXUS_SUPERADMIN_NAME NEXUS_SUPERADMIN_PASSWORD
-    echo "Bootstrap selesai untuk $username" >&2
-}
 
 load_environment() {
+    [[ ! -f "$ENV_FILE" ]] && return 0
     while IFS= read -r line; do
         [[ -z "$line" || "$line" =~ ^[[:space:]]*# ]] && continue
         if [[ "$line" =~ ^([^=]+)=(.*)$ ]]; then
