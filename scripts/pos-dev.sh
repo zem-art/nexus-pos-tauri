@@ -39,15 +39,23 @@ initialize_local_mariadb() {
     mysql_client=$(get_mysql_client)
     check_mariadb_running
 
-    read -rp "Username administrator MariaDB [root]: " admin_username
-    admin_username=${admin_username:-root}
+    local admin_username="${MYSQL_ADMIN_USER:-root}"
+    local admin_password="${MYSQL_ADMIN_PASSWORD:-}"
+    
+    if [[ -z "${MYSQL_ADMIN_USER:-}" ]]; then
+        read -rp "Username administrator MariaDB [root]: " admin_username
+        admin_username=${admin_username:-root}
+    fi
+    
     if ! [[ "$admin_username" =~ ^[A-Za-z0-9_.-]+$ ]]; then
         echo "ERROR: Username hanya boleh huruf, angka, titik, underscore, atau hyphen" >&2
         exit 1
     fi
 
-    read -rsp "Password administrator MariaDB (Enter jika kosong): " admin_password
-    echo
+    if [[ -z "${MYSQL_ADMIN_PASSWORD+x}" ]]; then
+        read -rsp "Password administrator MariaDB (Enter jika kosong): " admin_password
+        echo
+    fi
 
     local db_username="nexus_test_$(openssl rand -hex 4)"
     local db_password=$(generate_random_token 32)
@@ -109,20 +117,33 @@ initialize_superadmin() {
 
     echo "DEBUG: db_username=$db_username db_password=${db_password:0:4}... jwt_secret=${jwt_secret:0:8}..." >&2
 
-    read -rp "Username Super Admin [admin-utama]: " username
-    username=${username:-admin-utama}
+    local username="${NEXUS_ADMIN_USERNAME:-admin-utama}"
+    local display_name="${NEXUS_ADMIN_DISPLAY_NAME:-Administrator}"
+    local password="${NEXUS_ADMIN_PASSWORD:-}"
+    
+    if [[ -z "${NEXUS_ADMIN_USERNAME:-}" ]]; then
+        read -rp "Username Super Admin [admin-utama]: " username
+        username=${username:-admin-utama}
+    fi
 
-    read -rp "Nama Super Admin [Administrator]: " display_name
-    display_name=${display_name:-Administrator}
+    if [[ -z "${NEXUS_ADMIN_DISPLAY_NAME:-}" ]]; then
+        read -rp "Nama Super Admin [Administrator]: " display_name
+        display_name=${display_name:-Administrator}
+    fi
 
-    while true; do
-        read -rsp "Password Super Admin (minimal 12 karakter): " password
-        echo
-        if [[ ${#password} -ge 12 ]]; then
-            break
-        fi
-        echo "Password minimal 12 karakter" >&2
-    done
+    if [[ -z "${NEXUS_ADMIN_PASSWORD:-}" ]]; then
+        while true; do
+            read -rsp "Password Super Admin (minimal 12 karakter): " password
+            echo
+            if [[ ${#password} -ge 12 ]]; then
+                break
+            fi
+            echo "Password minimal 12 karakter" >&2
+        done
+    elif [[ ${#password} -lt 12 ]]; then
+        echo "ERROR: NEXUS_ADMIN_PASSWORD minimal 12 karakter" >&2
+        exit 1
+    fi
 
     export NEXUS_SUPERADMIN_USERNAME="$username"
     export NEXUS_SUPERADMIN_NAME="$display_name"
