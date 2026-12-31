@@ -163,7 +163,7 @@ export default function AppLayout({ title, subtitle, children }: AppLayoutProps)
             {/* Main Content */}
             <div className="flex min-h-screen flex-col lg:pl-64">
                 <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/90 px-4 py-3.5 backdrop-blur sm:px-6 lg:px-8 dark:border-slate-800 dark:bg-slate-900/90">
-                    <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
+                    <div className="flex w-full items-center justify-between gap-4">
                         <div className="flex min-w-0 items-center gap-3">
                             <button
                                 type="button"
@@ -208,7 +208,7 @@ export default function AppLayout({ title, subtitle, children }: AppLayoutProps)
                     </div>
                 </header>
 
-                <main className="mx-auto w-full max-w-6xl flex-1 p-4 sm:p-6 lg:p-8">
+                <main className="w-full flex-1 p-4 sm:p-6 lg:p-8">
                     {children}
                 </main>
             </div>

@@ -70,7 +70,7 @@ export default function Dashboard() {
                         </Button>
                     </div>
 
-                    <dl className="mt-6 grid grid-cols-1 gap-3 border-t border-slate-100 pt-6 sm:grid-cols-2 lg:grid-cols-3 dark:border-slate-800">
+                    <dl className="mt-6 grid grid-cols-1 gap-3 border-t border-slate-100 pt-6 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 dark:border-slate-800">
                         {infoItems.map(([label, value]) => (
                             <div key={label} className="rounded-xl bg-slate-50 p-4 dark:bg-slate-800/50">
                                 <dt className="text-xs font-semibold uppercase tracking-wider text-slate-400">
