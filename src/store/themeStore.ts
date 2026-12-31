@@ -5,8 +5,15 @@ interface ThemeState {
     toggleTheme: () => void;
 }
 
+const getInitialTheme = (): boolean => {
+    if (typeof window === 'undefined') return false;
+    const isDark = localStorage.getItem('theme') === 'dark';
+    document.documentElement.classList.toggle('dark', isDark);
+    return isDark;
+};
+
 export const useThemeStore = create<ThemeState>((set) => ({
-    isDark: localStorage.getItem('theme') === 'dark',
+    isDark: getInitialTheme(),
     toggleTheme: () => set((state) => {
         const newDark = !state.isDark;
         localStorage.setItem('theme', newDark ? 'dark' : 'light');

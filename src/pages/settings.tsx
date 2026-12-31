@@ -1,9 +1,11 @@
 import { type FormEvent, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { useNavigate } from 'react-router-dom';
+import { Button } from '../common/components/button/Button';
 import { IconRenderer } from '../common/components/icons/IconRenderer';
-import { useAuthStore } from '../store/useAuthStore';
+import AppLayout from '../layouts/AppLayout';
 import { useThemeStore } from '../store/themeStore';
+import { useAuthStore } from '../store/useAuthStore';
 
 const roleNames = {
     owner: 'Owner',
@@ -59,117 +61,213 @@ export default function SettingsPage() {
     };
 
     return (
-        <main className={`min-h-screen p-6 transition-colors md:p-10 ${isDark ? 'bg-[#0f172a]' : 'bg-slate-50'}`}>
-            <div className="mx-auto max-w-5xl">
-                <header className="mb-8 flex items-center gap-4">
-                    <button
-                        onClick={() => navigate('/')}
-                        aria-label="Kembali ke ringkasan"
-                        className={`rounded-xl p-3 ${isDark ? 'bg-slate-800 text-white' : 'bg-white text-slate-800 shadow'}`}
-                    >
-                        <IconRenderer lib="hi" name="HiOutlineArrowLeft" />
-                    </button>
-                    <div>
-                        <h1 className={`text-2xl font-black uppercase ${isDark ? 'text-white' : 'text-slate-900'}`}>Pengaturan</h1>
-                        <p className="text-sm text-slate-500">Profil dan preferensi aplikasi</p>
-                    </div>
-                </header>
+        <AppLayout
+            title="Pengaturan"
+            subtitle="Profil akun, preferensi tampilan, dan keamanan"
+            backTo="/"
+        >
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+                {/* Left Column: Profile & Theme */}
+                <div className="space-y-6 lg:col-span-5">
+                    <section className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900/90">
+                        <div className="flex items-center gap-4">
+                            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-tr from-indigo-600 to-blue-500 text-xl font-black text-white shadow-lg shadow-indigo-500/25">
+                                {session.displayName.slice(0, 1).toUpperCase()}
+                            </div>
+                            <div className="min-w-0">
+                                <h2 className="truncate text-lg font-extrabold text-slate-900 dark:text-white">
+                                    {session.displayName}
+                                </h2>
+                                <span className="mt-1 inline-flex items-center rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-bold text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300">
+                                    {roleNames[session.role]}
+                                </span>
+                            </div>
+                        </div>
 
-                <section className={`rounded-3xl border p-6 shadow-lg md:p-8 ${isDark ? 'border-slate-700 bg-slate-800/70' : 'border-slate-200 bg-white'}`}>
-                    <h2 className={`text-lg font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>Profil aktif</h2>
-                    <dl className="mt-5 grid gap-5 sm:grid-cols-2">
-                        <div>
-                            <dt className="text-xs font-bold uppercase text-slate-500">Nama</dt>
-                            <dd className={`mt-1 font-semibold ${isDark ? 'text-white' : 'text-slate-800'}`}>{session.displayName}</dd>
-                        </div>
-                        <div>
-                            <dt className="text-xs font-bold uppercase text-slate-500">Username</dt>
-                            <dd className={`mt-1 font-semibold ${isDark ? 'text-white' : 'text-slate-800'}`}>{session.username}</dd>
-                        </div>
-                        <div>
-                            <dt className="text-xs font-bold uppercase text-slate-500">Peran</dt>
-                            <dd className={`mt-1 font-semibold ${isDark ? 'text-white' : 'text-slate-800'}`}>{roleNames[session.role]}</dd>
-                        </div>
-                        <div>
-                            <dt className="text-xs font-bold uppercase text-slate-500">Company</dt>
-                            <dd className={`mt-1 font-semibold ${isDark ? 'text-white' : 'text-slate-800'}`}>
-                                {session.company ? `${session.company.name} (${session.company.code})` : 'Pengelola aplikasi'}
-                            </dd>
-                        </div>
-                    </dl>
-                </section>
-
-                <section className={`mt-5 flex flex-wrap items-center justify-between gap-4 rounded-3xl border p-6 ${isDark ? 'border-slate-700 bg-slate-800/70' : 'border-slate-200 bg-white'}`}>
-                    <div>
-                        <h2 className={`font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>Tampilan</h2>
-                        <p className="mt-1 text-sm text-slate-500">Tema saat ini: {isDark ? 'Gelap' : 'Terang'}</p>
-                    </div>
-                    <button onClick={toggleTheme} className="rounded-xl bg-slate-100 px-4 py-3 font-bold text-slate-800 dark:bg-slate-700 dark:text-white">
-                        Ganti tema
-                    </button>
-                </section>
-
-                {session.role === 'owner' && (
-                    <section className={`mt-5 flex flex-wrap items-center justify-between gap-4 rounded-3xl border p-6 ${isDark ? 'border-slate-700 bg-slate-800/70' : 'border-slate-200 bg-white'}`}>
-                        <div>
-                            <h2 className={`font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>Fitur usaha</h2>
-                            <p className="mt-1 text-sm text-slate-500">Atur modul yang relevan tanpa menghapus datanya.</p>
-                        </div>
-                        <button onClick={() => navigate('/settings/features')} className="rounded-xl bg-blue-600 px-4 py-3 font-bold text-white">
-                            Kelola fitur
-                        </button>
+                        <dl className="mt-6 grid grid-cols-1 gap-4 border-t border-slate-100 pt-5 sm:grid-cols-2 lg:grid-cols-1 dark:border-slate-800">
+                            <div className="rounded-2xl bg-slate-50 p-3.5 dark:bg-slate-800/60">
+                                <dt className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Username</dt>
+                                <dd className="mt-1 font-semibold text-slate-800 dark:text-white">{session.username}</dd>
+                            </div>
+                            <div className="rounded-2xl bg-slate-50 p-3.5 dark:bg-slate-800/60">
+                                <dt className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Company</dt>
+                                <dd className="mt-1 font-semibold text-slate-800 dark:text-white">
+                                    {session.company ? `${session.company.name} (${session.company.code})` : 'Pengelola aplikasi'}
+                                </dd>
+                            </div>
+                        </dl>
                     </section>
-                )}
-                {['owner', 'admin'].includes(session.role) && (
-                    <section className={`mt-5 flex flex-wrap items-center justify-between gap-4 rounded-3xl border p-6 ${isDark ? 'border-slate-700 bg-slate-800/70' : 'border-slate-200 bg-white'}`}>
-                        <div>
-                            <h2 className={`font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>Pengguna</h2>
-                            <p className="mt-1 text-sm text-slate-500">Kelola akun dan peran dalam company ini.</p>
+
+                    {/* Theme Card */}
+                    <section className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900/90">
+                        <div className="flex items-center gap-3.5">
+                            <div className={`flex h-11 w-11 items-center justify-center rounded-2xl ${isDark ? 'bg-amber-500/15 text-amber-400' : 'bg-indigo-100 text-indigo-600'}`}>
+                                <IconRenderer lib="hi" name={isDark ? 'HiOutlineMoon' : 'HiOutlineSun'} size={22} />
+                            </div>
+                            <div>
+                                <h2 className="font-bold text-slate-900 dark:text-white">Tampilan Aplikasi</h2>
+                                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                                    Tema aktif: <strong className="text-slate-700 dark:text-slate-200">{isDark ? 'Mode Gelap' : 'Mode Terang'}</strong>
+                                </p>
+                            </div>
                         </div>
-                        <button onClick={() => navigate('/settings/users')} className="rounded-xl bg-blue-600 px-4 py-3 font-bold text-white">
-                            Kelola pengguna
-                        </button>
+                        <Button
+                            variant="secondary"
+                            onClick={toggleTheme}
+                            icon={<IconRenderer lib="hi" name={isDark ? 'HiOutlineSun' : 'HiOutlineMoon'} size={17} />}
+                        >
+                            {isDark ? 'Mode Terang' : 'Mode Gelap'}
+                        </Button>
                     </section>
-                )}
 
-                {['owner', 'admin'].includes(session.role) && (
-                    <section className={`mt-5 flex flex-wrap items-center justify-between gap-4 rounded-3xl border p-6 ${isDark ? 'border-slate-700 bg-slate-800/70' : 'border-slate-200 bg-white'}`}>
+                    {/* Logout Card */}
+                    <section className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-rose-200/80 bg-rose-50/50 p-6 dark:border-rose-500/20 dark:bg-rose-500/5">
                         <div>
-                            <h2 className={`font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>Aktivitas company</h2>
-                            <p className="mt-1 text-sm text-slate-500">Login dan perubahan penting yang dicatat server.</p>
+                            <h2 className="font-bold text-rose-900 dark:text-rose-200">Akhiri Sesi</h2>
+                            <p className="mt-0.5 text-xs text-rose-700/80 dark:text-rose-300/80">
+                                Keluar dari akun Anda di perangkat ini.
+                            </p>
                         </div>
-                        <button onClick={() => navigate('/settings/activity')} className="rounded-xl bg-blue-600 px-4 py-3 font-bold text-white">
-                            Lihat aktivitas
-                        </button>
+                        <Button
+                            variant="danger"
+                            onClick={() => void handleLogout()}
+                            icon={<IconRenderer lib="hi" name="HiOutlineLogout" size={17} />}
+                        >
+                            Keluar
+                        </Button>
                     </section>
-                )}
+                </div>
 
-                {session.company && (
-                <section className={`mt-5 rounded-3xl border p-6 ${isDark ? 'border-slate-700 bg-slate-800/70' : 'border-slate-200 bg-white'}`}>
-                    <h2 className={`font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>Ganti password</h2>
-                    <p className="mt-1 text-sm text-slate-500">Password disimpan sebagai hash di server, bukan di perangkat.</p>
-                    {passwordError && <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{passwordError}</p>}
-                    {passwordSaved && <p role="status" className="mt-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">Password berhasil diperbarui.</p>}
-                    <form onSubmit={changePassword} className="mt-5 grid gap-4 sm:grid-cols-2">
-                        <label className="space-y-2 text-sm font-semibold text-slate-600 dark:text-slate-300">
-                            Password saat ini
-                            <input required type="password" autoComplete="current-password" value={passwordForm.currentPassword} onChange={(event) => setPasswordForm({ ...passwordForm, currentPassword: event.target.value })} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
-                        </label>
-                        <label className="space-y-2 text-sm font-semibold text-slate-600 dark:text-slate-300">
-                            Password baru (min. 12 karakter)
-                            <input required minLength={12} maxLength={256} type="password" autoComplete="new-password" value={passwordForm.newPassword} onChange={(event) => setPasswordForm({ ...passwordForm, newPassword: event.target.value })} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
-                        </label>
-                        <button type="submit" disabled={savingPassword} className="rounded-xl bg-blue-600 px-5 py-3 font-bold text-white disabled:opacity-60">
-                            {savingPassword ? 'Menyimpan…' : 'Simpan password'}
-                        </button>
-                    </form>
-                </section>
-                )}
+                {/* Right Column: Management Shortcuts & Password */}
+                <div className="space-y-6 lg:col-span-7">
+                    {(session.role === 'owner' || ['owner', 'admin'].includes(session.role)) && (
+                        <section className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900/90">
+                            <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
+                                Pengaturan Company
+                            </h2>
+                            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                                Kelola fitur, akun tim, dan catatan aktivitas sesuai hak akses Anda.
+                            </p>
 
-                <button onClick={() => void handleLogout()} className="mt-6 rounded-xl bg-red-600 px-5 py-3 font-bold text-white hover:bg-red-700">
-                    Keluar
-                </button>
+                            <div className="mt-4 space-y-3">
+                                {session.role === 'owner' && (
+                                    <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/70 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/50">
+                                        <div className="flex items-center gap-3">
+                                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-100 text-indigo-600 dark:bg-indigo-500/20 dark:text-indigo-400">
+                                                <IconRenderer lib="hi" name="HiOutlineAdjustments" size={20} />
+                                            </div>
+                                            <div>
+                                                <h3 className="text-sm font-bold text-slate-900 dark:text-white">Fitur usaha</h3>
+                                                <p className="text-xs text-slate-500 dark:text-slate-400">Atur modul yang relevan tanpa menghapus datanya.</p>
+                                            </div>
+                                        </div>
+                                        <Button size="sm" onClick={() => void navigate('/settings/features')}>
+                                            Kelola fitur
+                                        </Button>
+                                    </div>
+                                )}
+
+                                {['owner', 'admin'].includes(session.role) && (
+                                    <>
+                                        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/70 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/50">
+                                            <div className="flex items-center gap-3">
+                                                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400">
+                                                    <IconRenderer lib="hi" name="HiOutlineUsers" size={20} />
+                                                </div>
+                                                <div>
+                                                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">Pengguna</h3>
+                                                    <p className="text-xs text-slate-500 dark:text-slate-400">Kelola akun dan peran dalam company ini.</p>
+                                                </div>
+                                            </div>
+                                            <Button size="sm" onClick={() => void navigate('/settings/users')}>
+                                                Kelola pengguna
+                                            </Button>
+                                        </div>
+
+                                        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/70 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/50">
+                                            <div className="flex items-center gap-3">
+                                                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400">
+                                                    <IconRenderer lib="hi" name="HiOutlineClipboardList" size={20} />
+                                                </div>
+                                                <div>
+                                                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">Aktivitas company</h3>
+                                                    <p className="text-xs text-slate-500 dark:text-slate-400">Login dan perubahan penting yang dicatat server.</p>
+                                                </div>
+                                            </div>
+                                            <Button size="sm" onClick={() => void navigate('/settings/activity')}>
+                                                Lihat aktivitas
+                                            </Button>
+                                        </div>
+                                    </>
+                                )}
+                            </div>
+                        </section>
+                    )}
+
+                    {session.company && (
+                        <section className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900/90">
+                            <div className="flex items-center gap-3">
+                                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-100 text-blue-600 dark:bg-blue-500/20 dark:text-blue-400">
+                                    <IconRenderer lib="hi" name="HiOutlineLockClosed" size={20} />
+                                </div>
+                                <div>
+                                    <h2 className="text-base font-extrabold text-slate-900 dark:text-white">Ganti Password</h2>
+                                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                                        Password disimpan sebagai hash di server, bukan di perangkat.
+                                    </p>
+                                </div>
+                            </div>
+
+                            {passwordError && (
+                                <div role="alert" className="mt-4 flex items-center gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-sm text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
+                                    <IconRenderer lib="hi" name="HiOutlineExclamationCircle" size={18} className="shrink-0" />
+                                    <span>{passwordError}</span>
+                                </div>
+                            )}
+                            {passwordSaved && (
+                                <div role="status" className="mt-4 flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-sm text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300">
+                                    <IconRenderer lib="hi" name="HiOutlineCheckCircle" size={18} className="shrink-0" />
+                                    <span>Password berhasil diperbarui.</span>
+                                </div>
+                            )}
+
+                            <form onSubmit={changePassword} className="mt-5 grid gap-4 sm:grid-cols-2">
+                                <label className="space-y-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200">
+                                    <span>Password saat ini</span>
+                                    <input
+                                        required
+                                        type="password"
+                                        autoComplete="current-password"
+                                        placeholder="••••••••••••"
+                                        value={passwordForm.currentPassword}
+                                        onChange={(event) => setPasswordForm({ ...passwordForm, currentPassword: event.target.value })}
+                                        className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/15 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:border-indigo-400"
+                                    />
+                                </label>
+                                <label className="space-y-1.5 text-sm font-semibold text-slate-700 dark:text-slate-200">
+                                    <span>Password baru (min. 12 karakter)</span>
+                                    <input
+                                        required
+                                        minLength={12}
+                                        maxLength={256}
+                                        type="password"
+                                        autoComplete="new-password"
+                                        placeholder="Minimal 12 karakter"
+                                        value={passwordForm.newPassword}
+                                        onChange={(event) => setPasswordForm({ ...passwordForm, newPassword: event.target.value })}
+                                        className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-indigo-500 focus:bg-white focus:ring-4 focus:ring-indigo-500/15 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:focus:border-indigo-400"
+                                    />
+                                </label>
+                                <div className="sm:col-span-2">
+                                    <Button type="submit" disabled={savingPassword}>
+                                        {savingPassword ? 'Menyimpan…' : 'Simpan password'}
+                                    </Button>
+                                </div>
+                            </form>
+                        </section>
+                    )}
+                </div>
             </div>
-        </main>
+        </AppLayout>
     );
 }
