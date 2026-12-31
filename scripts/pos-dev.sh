@@ -134,6 +134,18 @@ initialize_superadmin() {
     export NEXUS_BIND="127.0.0.1:8080"
     export NEXUS_ALLOWED_ORIGINS="http://localhost:1420,tauri://localhost,http://tauri.localhost"
 
+    cat > "$ENV_FILE" <<EOF
+# Dibuat otomatis oleh pnpm pos:dev. Jangan gunakan untuk production.
+NEXUS_ENV=development
+NEXUS_DATABASE=mariadb
+DATABASE_URL=$db_url
+MIGRATOR_DATABASE_URL=$db_url
+JWT_SECRET=$jwt_secret
+NEXUS_BIND=127.0.0.1:8080
+NEXUS_ALLOWED_ORIGINS=http://localhost:1420,tauri://localhost,http://tauri.localhost
+EOF
+    chmod 600 "$ENV_FILE"
+
     if ! command -v cargo &>/dev/null; then
         echo "ERROR: cargo tidak ditemukan. Install Rust: curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh" >&2
         exit 1
@@ -147,17 +159,9 @@ initialize_superadmin() {
     fi
     popd >/dev/null
 
-    cat > "$ENV_FILE" <<EOF
-# Dibuat otomatis oleh pnpm pos:dev. Jangan gunakan untuk production.
-NEXUS_ENV=development
-NEXUS_DATABASE=mariadb
-DATABASE_URL=$db_url
-MIGRATOR_DATABASE_URL=$db_url
-JWT_SECRET=$jwt_secret
-NEXUS_BIND=127.0.0.1:8080
-NEXUS_ALLOWED_ORIGINS=http://localhost:1420,tauri://localhost,http://tauri.localhost
-NEXUS_ALLOWED_ORIGINS=http://localhost:1420,tauri://localhost,http://tauri.localhost
-EOF
+    unset NEXUS_SUPERADMIN_USERNAME NEXUS_SUPERADMIN_NAME NEXUS_SUPERADMIN_PASSWORD
+    echo "Bootstrap selesai untuk $username" >&2
+}
     chmod 600 "$ENV_FILE"
 
     unset NEXUS_SUPERADMIN_USERNAME NEXUS_SUPERADMIN_NAME NEXUS_SUPERADMIN_PASSWORD
