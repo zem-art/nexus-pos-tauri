@@ -1,56 +1,200 @@
-# Tauri + React + Typescript
+# Nexus POS
 
-This template should help get you started developing with Tauri, React and Typescript in Vite.
+Desktop POS berbasis Tauri 2, React, TypeScript, dan Rust. Tahap 1 menyediakan
+login online multi-company, role, pengelolaan company oleh Super Admin, jenis
+usaha/feature flags, akun company, dan audit aktivitas dasar. POS, inventori,
+database SQLite offline, dan sinkronisasi belum tersedia.
 
-## Recommended IDE Setup
+## Prasyarat
 
-- [VS Code](https://code.visualstudio.com/) + [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode) + [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer)
+- Windows: Rust stable/MSVC, Node.js, pnpm, dan WebView2.
+- MariaDB untuk uji coba lokal **atau** PostgreSQL untuk jalur production.
+- API harus diakses melalui HTTPS di luar alamat lokal. Untuk deployment VPS,
+  tempatkan API di belakang reverse proxy TLS; jangan buka port API publik
+  tanpa TLS dan aturan firewall. Pasang rate limit untuk endpoint login di
+  reverse proxy, dan gunakan TLS juga untuk koneksi PostgreSQL production.
 
-# 🚀 Nexus POS - Modern Desktop Terminal
+## Uji coba lokal menggunakan MariaDB (bukan production)
 
-**Nexus POS** is a lightweight, stable, and high-performance desktop-based Point of Sales (POS) application. Built using Tauri v2 and React, it is designed to meet the needs of modern point-of-sale terminals with an intuitive interface and efficient system management..
+Mode MariaDB ini disediakan hanya agar alur Tahap 1 dapat dicoba tanpa
+PostgreSQL. MariaDB tidak menyediakan kebijakan PostgreSQL Row-Level Security
+(RLS), sehingga jangan gunakan konfigurasi/database ini untuk production atau
+menaruhnya di jaringan publik. API tetap memeriksa company dan role pada setiap
+permintaan; mode ini hanya menerima database dan bind API localhost.
+Production tetap wajib PostgreSQL dengan RLS.
 
-[Image of a modern desktop application dashboard with a grid of colorful menu icons and a dark mode interface]
+Pastikan MariaDB/XAMPP berjalan di port `3306`, `cargo`, `pnpm`, dan Node.js
+tersedia. Script menemukan `mysql.exe` melalui `PATH` atau instalasi XAMPP pada
+`C:\xampp`/`D:\xampp`. Dari root repository, jalankan:
 
-## ✨ Key Features
-* **Native Desktop Performance**: Uses **Tauri v2** infrastructure for secure system resource access and minimal memory usage..
-* **Reactive State Management**: Responsive global theme and authentication management using **Zustand**.
-* **Dual Theme Support**: Dark and Light modes that automatically sync across all app components.
-* **Automated CI/CD**: Automated build flows for Windows, Linux, and macOS managed through **GitHub Actions**.
-* **Modern UI/UX**: **Glassmorphism** based interface using Tailwind CSS for a premium user experience.
+```powershell
+pnpm.cmd pos:dev
+```
 
-## 🛠️ Tech Stack
-* **Core Framework**: [Tauri v2](https://v2.tauri.app/) (Rust-based backend)
-* **Frontend Library**: React + Vite + TypeScript
-* **State Management**: Zustand
-* **Styling**: Tailwind CSS
-* **Package Manager**: pnpm
-* **CI/CD**: GitHub Actions
+Pada penggunaan pertama, script akan meminta kredensial administrator MariaDB
+dan kredensial Super Admin yang ingin dibuat. Script membuat database
+`nexus_pos` hanya jika belum ada, membuat akun database khusus uji dengan hak
+hanya pada database tersebut, membuat `server\.env` dengan secret acak, lalu
+menjalankan API dan aplikasi desktop. Password administrator database hanya
+dipakai sementara dan tidak disimpan. Database yang sudah ada tidak dihapus.
+Simpan username/password Super Admin yang Anda masukkan untuk login, lalu
+daftarkan company dan akun Owner dari aplikasi.
 
-## 🏗️ Project Structure
-* `src/apps/`: Contains main modules such as Auth (Login) and Dashboard.
-* `src/common/`: Contains global constants, hooks, and global store (Zustand).
-* `src/routes/`: Navigation configuration and route protection (Auth Guard).
-* `src-tauri/`: Rust backend configuration and operating system integration.
+Pada pemakaian berikutnya, perintah yang sama memakai konfigurasi yang sudah
+ada. API berjalan di jendela PowerShell terpisah; biarkan tetap terbuka selama
+menguji aplikasi dan tutup jendela itu setelah selesai. File `server\.env`
+diabaikan Git. Bila file konfigurasi sudah ada tetapi bukan mode MariaDB
+development, script berhenti tanpa mengubahnya.
 
-## 🚀 Starting Development
+Data MariaDB uji coba tidak otomatis dipindahkan ke PostgreSQL. Saat beralih
+untuk production, gunakan database PostgreSQL tersendiri dan ubah
+`NEXUS_DATABASE`, `DATABASE_URL`, serta `MIGRATOR_DATABASE_URL` secara sengaja.
+Jangan gunakan script atau database lokal ini untuk production.
 
-### Preparation
-Make sure your system is installed:
-1.  [Rust](https://www.rust-lang.org/tools/install) (Stable)
-2.  Node.js (LTS)
-3.  pnpm (`npm install -g pnpm`)
+Migrasi MariaDB khusus uji coba ada di `server\migrations\mariadb`; API
+memilihnya berdasarkan `NEXUS_DATABASE=mariadb`.
 
-### Installation and Running
-```bash
-# Clone repository
-git clone [https://github.com/username/nexus-pos-tauri.git](https://github.com/username/nexus-pos-tauri.git)
+### Troubleshooting MariaDB
 
-# Go to the project folder
-cd nexus-pos-tauri
+Jika setup menampilkan `ERROR 1034 ... Index for table 'global_priv' is
+corrupt` atau `Index for table 'db' is corrupt`, masalahnya ada pada tabel hak
+akses internal MariaDB, bukan Git Bash atau pnpm. Jangan hapus folder database
+atau tabel `mysql`. Untuk XAMPP:
 
-# Install dependencies
-pnpm install
+1. Hentikan MySQL di XAMPP Control Panel dan salin folder
+   `C:\xampp\mysql\data` ke lokasi backup terpisah. Setelah backup selesai,
+   nyalakan kembali MySQL.
+2. Dari Git Bash, perbaiki tabel sistem yang rusak. Karena pada beberapa kasus
+   lebih dari satu tabel hak akses dapat terdampak, jalankan keduanya:
 
-# Run development mode
-pnpm tauri dev
+   ```bash
+   /c/xampp/mysql/bin/mysqlcheck.exe --host=127.0.0.1 --port=3306 --user=root --password --repair mysql global_priv
+   /c/xampp/mysql/bin/mysqlcheck.exe --host=127.0.0.1 --port=3306 --user=root --password --repair mysql db
+   ```
+
+   Masukkan password `root` saat diminta; jika akun memang tidak memakai
+   password, tekan Enter. Sesuaikan path bila XAMPP dipasang di lokasi lain.
+3. Pastikan kedua tabel berstatus `OK`:
+
+   ```bash
+   /c/xampp/mysql/bin/mysqlcheck.exe --host=127.0.0.1 --port=3306 --user=root --password --check --verbose mysql global_priv db
+   ```
+
+   Jika hasilnya `OK` dengan exit code `0`, jalankan ulang
+   `pnpm run pos:dev`. Script menggunakan `CREATE DATABASE IF NOT EXISTS`,
+   jadi database yang mungkin sudah dibuat oleh percobaan sebelumnya tidak
+   dihapus. Jika pembuatan akun sempat berhasil tetapi grant gagal, percobaan
+   berikutnya mungkin meninggalkan satu akun uji tanpa hak database; akun itu
+   tidak dipakai aplikasi.
+
+Jika `mysqlcheck` gagal, jangan lanjut mengubah tabel sistem secara manual.
+Pulihkan dari backup MariaDB atau periksa instalasi/datadir bersama log server
+terlebih dahulu.
+
+Jika server lama menampilkan error SQLx tentang `MySqlTypeInfo` bertipe `Tiny`
+atau kolom `BLOB` yang diminta sebagai `String`, hentikan jendela API lama
+dengan `Ctrl+C`, tutup aplikasi, lalu jalankan kembali `pnpm run pos:dev` dari
+root repository agar server Rust dibangun ulang dengan kompatibilitas tipe
+boolean dan teks MariaDB.
+
+## Jalur PostgreSQL untuk production
+
+Gunakan role migrasi terpisah dari role aplikasi. Jalankan sebagai administrator
+PostgreSQL, ganti password contoh, dan jangan simpan password sungguhan di
+repository:
+
+```sql
+CREATE ROLE nexus_migrator LOGIN PASSWORD 'ganti-password-migrator'
+    NOSUPERUSER NOBYPASSRLS;
+CREATE ROLE nexus_app LOGIN PASSWORD 'ganti-password-aplikasi'
+    NOSUPERUSER NOBYPASSRLS;
+CREATE DATABASE nexus_pos OWNER nexus_migrator;
+\connect nexus_pos
+ALTER SCHEMA public OWNER TO nexus_migrator;
+GRANT CONNECT ON DATABASE nexus_pos TO nexus_app;
+GRANT USAGE ON SCHEMA public TO nexus_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE nexus_migrator IN SCHEMA public
+    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO nexus_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE nexus_migrator IN SCHEMA public
+    GRANT USAGE, SELECT ON SEQUENCES TO nexus_app;
+```
+
+Salin `server/.env.example` ke `server/.env`, pertahankan
+`NEXUS_DATABASE=postgres`, lalu isi URL `DATABASE_URL` dengan role aplikasi dan
+`MIGRATOR_DATABASE_URL` dengan role
+migrasi. Jangan gunakan role PostgreSQL superuser sebagai `DATABASE_URL`;
+server menolak role superuser/`BYPASSRLS` di production. Migrasi berjalan saat
+server mulai. Migrasi PostgreSQL `0002` mengonversi ID UUID dan audit JSON ke
+teks untuk kompatibilitas lintas driver tanpa menghapus nilainya. Buat backup
+dan uji migrasi pada salinan database sebelum menjalankannya pada data penting.
+
+## Bootstrap Super Admin manual (opsional)
+
+Bagian ini hanya diperlukan bila menjalankan bootstrap secara manual. Untuk
+uji coba MariaDB lokal, gunakan `pnpm.cmd pos:dev` seperti langkah di atas.
+Bootstrap tidak mengganti password akun yang sudah ada:
+
+```powershell
+Set-Location server
+$env:NEXUS_SUPERADMIN_USERNAME = "admin-utama"
+$env:NEXUS_SUPERADMIN_NAME = "Administrator"
+$env:NEXUS_SUPERADMIN_PASSWORD = "<password-kuat-minimal-12-karakter>"
+cargo run --bin bootstrap_superadmin
+```
+
+Server membutuhkan `NEXUS_DATABASE=postgres`, `JWT_SECRET` minimal 32 byte
+acak, `DATABASE_URL`, `MIGRATOR_DATABASE_URL`, dan `NEXUS_ENV=development`
+(atau `production`). Atur
+`NEXUS_BIND` dan `NEXUS_ALLOWED_ORIGINS` sesuai deployment. Jalankan API:
+
+```powershell
+cargo run --bin nexus-pos-server
+```
+
+## Menjalankan desktop
+
+Dari root repository, pastikan API aktif. Untuk API lokal:
+
+```powershell
+$env:NEXUS_API_URL = "http://127.0.0.1:8080"
+pnpm.cmd install
+pnpm.cmd tauri:dev
+```
+
+Untuk VPS, set `NEXUS_API_URL` ke alamat HTTPS API sebelum menjalankan aplikasi.
+Token API hanya berada di memori proses Rust; tidak disimpan di `localStorage`.
+Sesi Tahap 1 berakhir saat aplikasi ditutup atau token kedaluwarsa. Login offline
+dan pemulihan sesi akan dibangun pada Tahap 4.
+
+## Akun uji dan checklist Tahap 1
+
+Tidak ada akun/password demo bawaan. Setelah bootstrap, login sebagai Super
+Admin dan buat dua company dari halaman **Kelola company**, misalnya `DEMO-RETAIL`
+(jenis Retail) dan `DEMO-JASA` (jenis Jasa). Tentukan username dan password
+Owner yang berbeda/kuat untuk tiap company. Akun dan data uji dibuat melalui
+aplikasi, bukan ditanam sebagai kredensial di source code.
+
+1. Login dengan Owner tiap kode company dan pastikan nama/jenis usaha berbeda.
+2. Buat akun Kasir/Gudang di company pertama; pastikan username itu tidak bisa
+   dipakai untuk login ke company kedua.
+3. Pastikan Kasir tidak dapat membuka pengelolaan pengguna/fitur dan server
+   menolak permintaan tanpa role yang sesuai.
+4. Ganti jenis usaha dan toggle fitur; muat ulang sesi, pastikan nilainya
+   tersimpan dan tidak ada data yang dihapus.
+5. Ganti password; password lama harus gagal dan password baru harus berhasil.
+6. Periksa log aktivitas company, lalu nonaktifkan company dari Super Admin;
+   request Owner berikutnya harus ditolak server.
+
+### Pemeriksaan kode
+
+```powershell
+pnpm.cmd build
+cargo test --manifest-path server\Cargo.toml
+cargo check --manifest-path src-tauri\Cargo.toml
+```
+
+Untuk jalur MariaDB uji coba, gunakan checklist yang sama terhadap database
+lokal. Tes tersebut bukan pengganti uji integrasi PostgreSQL/RLS. Jangan
+gunakan database production untuk checklist atau tes lintas-company.
+
+Lihat [PROGRES.md](./PROGRES.md) untuk status seluruh fitur dan urutan tahap.
