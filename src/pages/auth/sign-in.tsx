@@ -61,12 +61,12 @@ export default function LoginPage() {
                     <h2 className={`text-2xl font-black ${isDark ? 'text-white' : 'text-slate-800'}`}>Masuk</h2>
                     <p className="mt-2 text-sm text-slate-500">Gunakan akun yang dibuat untuk company Anda.</p>
 
-                    <div className="mt-6 grid grid-cols-2 rounded-xl bg-slate-100 p-1 dark:bg-slate-900">
+                    <div className="mt-6 grid grid-cols-2 rounded-xl bg-slate-100 p-1 dark:bg-slate-700">
                         <button
                             type="button"
                             aria-pressed={mode === 'company'}
                             onClick={() => { setMode('company'); setError(null); }}
-                            className={`rounded-lg px-3 py-2 text-sm font-bold ${mode === 'company' ? 'bg-white text-blue-700 shadow dark:bg-slate-700 dark:text-white' : 'text-slate-500'}`}
+                            className={`rounded-lg px-3 py-2 text-sm font-bold ${mode === 'company' ? 'bg-white text-blue-700 shadow dark:bg-slate-600 dark:text-white' : 'text-slate-600 dark:text-slate-300'}`}
                         >
                             Company
                         </button>
@@ -74,7 +74,7 @@ export default function LoginPage() {
                             type="button"
                             aria-pressed={mode === 'super_admin'}
                             onClick={() => { setMode('super_admin'); setError(null); }}
-                            className={`rounded-lg px-3 py-2 text-sm font-bold ${mode === 'super_admin' ? 'bg-white text-blue-700 shadow dark:bg-slate-700 dark:text-white' : 'text-slate-500'}`}
+                            className={`rounded-lg px-3 py-2 text-sm font-bold ${mode === 'super_admin' ? 'bg-white text-blue-700 shadow dark:bg-slate-600 dark:text-white' : 'text-slate-600 dark:text-slate-300'}`}
                         >
                             Super Admin
                         </button>
@@ -89,34 +89,37 @@ export default function LoginPage() {
 
                     <form onSubmit={handleSubmit} className="mt-6 space-y-4">
                         {mode === 'company' && (
-                            <label className="block space-y-2 text-sm font-bold text-slate-600 dark:text-slate-300">
+                            <label className="block space-y-2 text-sm font-bold text-slate-700 dark:text-slate-200">
                                 Kode company
                                 <input
                                     autoComplete="organization"
+                                    placeholder="Contoh: TOKO-01"
                                     value={form.companyCode}
                                     onChange={(event) => setForm({ ...form, companyCode: event.target.value })}
-                                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-900 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                                    className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 dark:border-slate-600 dark:bg-slate-700 dark:text-white dark:placeholder:text-slate-400 dark:focus:ring-blue-900/50"
                                 />
                             </label>
                         )}
-                        <label className="block space-y-2 text-sm font-bold text-slate-600 dark:text-slate-300">
+                        <label className="block space-y-2 text-sm font-bold text-slate-700 dark:text-slate-200">
                             Username
                             <input
                                 autoComplete="username"
+                                placeholder="Masukkan username"
                                 value={form.username}
                                 onChange={(event) => setForm({ ...form, username: event.target.value })}
-                                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-slate-900 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 dark:border-slate-600 dark:bg-slate-700 dark:text-white dark:placeholder:text-slate-400 dark:focus:ring-blue-900/50"
                             />
                         </label>
-                        <label className="block space-y-2 text-sm font-bold text-slate-600 dark:text-slate-300">
+                        <label className="block space-y-2 text-sm font-bold text-slate-700 dark:text-slate-200">
                             Password
                             <span className="relative block">
                                 <input
                                     type={showPassword ? 'text' : 'password'}
                                     autoComplete="current-password"
+                                    placeholder="Masukkan password"
                                     value={form.password}
                                     onChange={(event) => setForm({ ...form, password: event.target.value })}
-                                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 pr-12 text-slate-900 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                                    className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 pr-12 text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 dark:border-slate-600 dark:bg-slate-700 dark:text-white dark:placeholder:text-slate-400 dark:focus:ring-blue-900/50"
                                 />
                                 <button
                                     type="button"

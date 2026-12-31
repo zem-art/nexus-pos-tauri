@@ -57,7 +57,10 @@ impl IntoResponse for ApiError {
 impl From<sqlx::Error> for ApiError {
     fn from(error: sqlx::Error) -> Self {
         if let sqlx::Error::Database(database_error) = &error {
-            if database_error.code().as_deref() == Some("23505") {
+            if matches!(
+                database_error.code().as_deref(),
+                Some("23505") | Some("1062")
+            ) {
                 return Self::Conflict("Kode company atau username sudah digunakan.");
             }
         }

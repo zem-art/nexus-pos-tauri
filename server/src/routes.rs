@@ -1,4 +1,5 @@
 use crate::{
+    database::DatabaseEngine,
     error::ApiError,
     model::{
         AuditEventRecord, BusinessType, CompanyRecord, CompanySummary, CompanyUserRecord,
@@ -15,9 +16,27 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use sqlx::{Postgres, Transaction};
+use sqlx::{Any, AnyPool, Transaction};
 use std::collections::BTreeMap;
 use uuid::Uuid;
+
+macro_rules! db_query {
+    ($engine:expr, $sql:expr $(,)?) => {
+        sqlx::query(&adapt_sql($engine, $sql))
+    };
+}
+
+macro_rules! db_query_as {
+    ($engine:expr, $output:ty, $sql:expr $(,)?) => {
+        sqlx::query_as::<_, $output>(&adapt_sql($engine, $sql))
+    };
+}
+
+macro_rules! db_query_scalar {
+    ($engine:expr, $output:ty, $sql:expr $(,)?) => {
+        sqlx::query_scalar::<_, $output>(&adapt_sql($engine, $sql))
+    };
+}
 
 pub fn router(state: AppState) -> Router {
     Router::new()
@@ -83,9 +102,17 @@ async fn company_login(
     validate_login_password(&request.password)?;
 
     let mut transaction = state.db.begin().await?;
-    set_setting(&mut transaction, "app.login_company_code", &company_code).await?;
-    let company = sqlx::query_as::<_, (Uuid, String, String, String, String)>(
-        "SELECT id, code, name, business_type, status FROM companies WHERE code = $1",
+    set_setting(
+        &mut transaction,
+        state.database_engine,
+        "app.login_company_code",
+        &company_code,
+    )
+    .await?;
+    let company = db_query_as!(
+        state.database_engine,
+        (String, String, String, String, String),
+        "SELECT id, code, name, business_type, status FROM companies WHERE code = ?",
     )
     .bind(&company_code)
     .fetch_optional(&mut *transaction)
@@ -94,15 +121,18 @@ async fn company_login(
 
     set_setting(
         &mut transaction,
+        state.database_engine,
         "app.login_company_id",
-        &company.0.to_string(),
+        &company.0,
     )
     .await?;
-    let user = sqlx::query_as::<_, (Uuid, String, String, String, bool)>(
+    let user = db_query_as!(
+        state.database_engine,
+        (String, String, String, String, bool),
         "SELECT id, username, display_name, password_hash, is_active
-         FROM company_users WHERE company_id = $1 AND username = $2",
+         FROM company_users WHERE company_id = ? AND username = ?",
     )
-    .bind(company.0)
+    .bind(&company.0)
     .bind(&username)
     .fetch_optional(&mut *transaction)
     .await?
@@ -112,39 +142,43 @@ async fn company_login(
         return Err(ApiError::Unauthorized);
     }
 
-    let role = sqlx::query_scalar::<_, String>(
-        "SELECT role FROM company_users WHERE id = $1 AND company_id = $2",
+    let role = db_query_scalar!(
+        state.database_engine,
+        String,
+        "SELECT role FROM company_users WHERE id = ? AND company_id = ?",
     )
-    .bind(user.0)
-    .bind(company.0)
+    .bind(&user.0)
+    .bind(&company.0)
     .fetch_one(&mut *transaction)
     .await?;
     let role = parse_role(&role)?;
-    set_company_context(&mut transaction, company.0).await?;
+    let company_id = parse_db_uuid(&company.0)?;
+    let user_id = parse_db_uuid(&user.0)?;
+    set_company_context(&mut transaction, state.database_engine, company_id).await?;
     insert_audit_event(
         &mut transaction,
-        Some(company.0),
-        Some(user.0),
+        Some(company_id),
+        Some(user_id),
         None,
         "login",
         "company_user",
-        Some(user.0),
+        Some(user_id),
         json!({}),
     )
     .await?;
-    let (token, expires_at) = create_token(user.0, Some(company.0), role, &state.jwt_secret)?;
-    let features = load_features(&mut transaction, company.0).await?;
+    let (token, expires_at) = create_token(user_id, Some(company_id), role, &state.jwt_secret)?;
+    let features = load_features(&mut transaction, company_id).await?;
     transaction.commit().await?;
 
     Ok(Json(LoginResponse {
         access_token: token,
         session: SessionUser {
-            user_id: user.0,
+            user_id,
             username: user.1,
             display_name: user.2,
             role,
             company: Some(CompanySummary {
-                id: company.0,
+                id: company_id,
                 code: company.1,
                 name: company.2,
                 business_type: company.3,
@@ -162,10 +196,18 @@ async fn superadmin_login(
     let username = normalize_username(&request.username)?;
     validate_login_password(&request.password)?;
     let mut transaction = state.db.begin().await?;
-    set_setting(&mut transaction, "app.superadmin_login_username", &username).await?;
-    let user = sqlx::query_as::<_, (Uuid, String, String, String, bool)>(
+    set_setting(
+        &mut transaction,
+        state.database_engine,
+        "app.superadmin_login_username",
+        &username,
+    )
+    .await?;
+    let user = db_query_as!(
+        state.database_engine,
+        (String, String, String, String, bool),
         "SELECT id, username, display_name, password_hash, is_active
-         FROM super_admins WHERE username = $1",
+         FROM super_admins WHERE username = ?",
     )
     .bind(&username)
     .fetch_optional(&mut *transaction)
@@ -174,12 +216,13 @@ async fn superadmin_login(
     if !user.4 || !verify_password(&request.password, &user.3)? {
         return Err(ApiError::Unauthorized);
     }
-    let (token, expires_at) = create_token(user.0, None, Role::SuperAdmin, &state.jwt_secret)?;
+    let user_id = parse_db_uuid(&user.0)?;
+    let (token, expires_at) = create_token(user_id, None, Role::SuperAdmin, &state.jwt_secret)?;
     transaction.commit().await?;
     Ok(Json(LoginResponse {
         access_token: token,
         session: SessionUser {
-            user_id: user.0,
+            user_id,
             username: user.1,
             display_name: user.2,
             role: Role::SuperAdmin,
@@ -197,11 +240,13 @@ async fn current_session(
     let claims = request_claims(&headers, &state)?;
     let mut transaction = state.db.begin().await?;
     let session = if claims.role == Role::SuperAdmin {
-        authorize_superadmin(&mut transaction, &claims).await?;
-        let user = sqlx::query_as::<_, (String, String)>(
-            "SELECT username, display_name FROM super_admins WHERE id = $1",
+        authorize_superadmin(&mut transaction, &claims, state.database_engine).await?;
+        let user = db_query_as!(
+            state.database_engine,
+            (String, String),
+            "SELECT username, display_name FROM super_admins WHERE id = ?",
         )
-        .bind(claims.sub)
+        .bind(claims.sub.to_string())
         .fetch_one(&mut *transaction)
         .await?;
         SessionUser {
@@ -214,19 +259,24 @@ async fn current_session(
             expires_at: claims.exp as i64,
         }
     } else {
-        let company_id = authorize_company(&mut transaction, &claims, None).await?;
-        let company = sqlx::query_as::<_, (String, String, String)>(
-            "SELECT code, name, business_type FROM companies WHERE id = $1",
+        let company_id =
+            authorize_company(&mut transaction, &claims, None, state.database_engine).await?;
+        let company = db_query_as!(
+            state.database_engine,
+            (String, String, String),
+            "SELECT code, name, business_type FROM companies WHERE id = ?",
         )
-        .bind(company_id)
+        .bind(company_id.to_string())
         .fetch_one(&mut *transaction)
         .await?;
-        let user = sqlx::query_as::<_, (String, String)>(
+        let user = db_query_as!(
+            state.database_engine,
+            (String, String),
             "SELECT username, display_name FROM company_users
-             WHERE id = $1 AND company_id = $2",
+             WHERE id = ? AND company_id = ?",
         )
-        .bind(claims.sub)
-        .bind(company_id)
+        .bind(claims.sub.to_string())
+        .bind(company_id.to_string())
         .fetch_one(&mut *transaction)
         .await?;
         SessionUser {
@@ -274,25 +324,35 @@ async fn create_company(
     let owner_id = Uuid::new_v4();
 
     let mut transaction = state.db.begin().await?;
-    let admin_id = authorize_superadmin(&mut transaction, &claims).await?;
-    let created_at = sqlx::query_scalar::<_, String>(
+    let admin_id = authorize_superadmin(&mut transaction, &claims, state.database_engine).await?;
+    db_query!(
+        state.database_engine,
         "INSERT INTO companies (id, code, name, business_type)
-         VALUES ($1, $2, $3, $4)
-         RETURNING created_at::text",
+         VALUES (?, ?, ?, ?)",
     )
-    .bind(company_id)
+    .bind(company_id.to_string())
     .bind(&code)
     .bind(request.name.trim())
     .bind(request.business_type.as_str())
+    .execute(&mut *transaction)
+    .await?;
+    let created_at = select_timestamp(state.database_engine, "created_at");
+    let created_at = db_query_scalar!(
+        state.database_engine,
+        String,
+        format!("SELECT {created_at} FROM companies WHERE id = ?")
+    )
+    .bind(company_id.to_string())
     .fetch_one(&mut *transaction)
     .await?;
-    sqlx::query(
+    db_query!(
+        state.database_engine,
         "INSERT INTO company_users
          (id, company_id, username, display_name, password_hash, role)
-         VALUES ($1, $2, $3, $4, $5, 'owner')",
+         VALUES (?, ?, ?, ?, ?, 'owner')",
     )
-    .bind(owner_id)
-    .bind(company_id)
+    .bind(owner_id.to_string())
+    .bind(company_id.to_string())
     .bind(&owner_username)
     .bind(request.owner_display_name.trim())
     .bind(password_hash)
@@ -300,11 +360,12 @@ async fn create_company(
     .await?;
 
     for (key, enabled) in default_features(request.business_type) {
-        sqlx::query(
+        db_query!(
+            state.database_engine,
             "INSERT INTO company_features (company_id, feature_key, enabled)
-             VALUES ($1, $2, $3)",
+             VALUES (?, ?, ?)",
         )
-        .bind(company_id)
+        .bind(company_id.to_string())
         .bind(key)
         .bind(enabled)
         .execute(&mut *transaction)
@@ -339,28 +400,33 @@ async fn list_companies(
 ) -> Result<Json<Vec<CompanyRecord>>, ApiError> {
     let claims = request_claims(&headers, &state)?;
     let mut transaction = state.db.begin().await?;
-    authorize_superadmin(&mut transaction, &claims).await?;
-    let rows = sqlx::query_as::<_, (Uuid, String, String, String, String, String)>(
-        "SELECT id, code, name, business_type, status, created_at::text
-         FROM companies ORDER BY created_at DESC",
+    authorize_superadmin(&mut transaction, &claims, state.database_engine).await?;
+    let timestamp = select_timestamp(state.database_engine, "created_at");
+    let rows = db_query_as!(
+        state.database_engine,
+        (String, String, String, String, String, String),
+        format!(
+            "SELECT id, code, name, business_type, status, {timestamp}
+         FROM companies ORDER BY created_at DESC"
+        )
     )
     .fetch_all(&mut *transaction)
     .await?;
     transaction.commit().await?;
-    Ok(Json(
-        rows.into_iter()
-            .map(
-                |(id, code, name, business_type, status, created_at)| CompanyRecord {
-                    id,
-                    code,
-                    name,
-                    business_type,
-                    status,
-                    created_at,
-                },
-            )
-            .collect(),
-    ))
+    let companies = rows
+        .into_iter()
+        .map(|(id, code, name, business_type, status, created_at)| {
+            Ok(CompanyRecord {
+                id: parse_db_uuid(&id)?,
+                code,
+                name,
+                business_type,
+                status,
+                created_at,
+            })
+        })
+        .collect::<Result<Vec<_>, ApiError>>()?;
+    Ok(Json(companies))
 }
 
 #[derive(Deserialize)]
@@ -376,17 +442,20 @@ async fn set_company_status(
 ) -> Result<Json<StatusResponse>, ApiError> {
     let claims = request_claims(&headers, &state)?;
     let mut transaction = state.db.begin().await?;
-    let admin_id = authorize_superadmin(&mut transaction, &claims).await?;
+    let admin_id = authorize_superadmin(&mut transaction, &claims, state.database_engine).await?;
     let status = if request.active {
         "active"
     } else {
         "suspended"
     };
-    let result = sqlx::query("UPDATE companies SET status = $1, updated_at = now() WHERE id = $2")
-        .bind(status)
-        .bind(company_id)
-        .execute(&mut *transaction)
-        .await?;
+    let result = db_query!(
+        state.database_engine,
+        "UPDATE companies SET status = ?, updated_at = now() WHERE id = ?"
+    )
+    .bind(status)
+    .bind(company_id.to_string())
+    .execute(&mut *transaction)
+    .await?;
     if result.rows_affected() == 0 {
         return Err(ApiError::NotFound);
     }
@@ -418,7 +487,8 @@ async fn list_features(
 ) -> Result<Json<Vec<FeatureRecord>>, ApiError> {
     let claims = request_claims(&headers, &state)?;
     let mut transaction = state.db.begin().await?;
-    let company_id = authorize_company(&mut transaction, &claims, None).await?;
+    let company_id =
+        authorize_company(&mut transaction, &claims, None, state.database_engine).await?;
     let features = load_features(&mut transaction, company_id).await?;
     transaction.commit().await?;
     Ok(Json(
@@ -446,14 +516,21 @@ async fn set_feature_status(
         return Err(ApiError::NotFound);
     }
     let mut transaction = state.db.begin().await?;
-    let company_id = authorize_company(&mut transaction, &claims, Some(Role::Owner)).await?;
-    let result = sqlx::query(
+    let company_id = authorize_company(
+        &mut transaction,
+        &claims,
+        Some(Role::Owner),
+        state.database_engine,
+    )
+    .await?;
+    let result = db_query!(
+        state.database_engine,
         "UPDATE company_features
-         SET enabled = $1, updated_at = now()
-         WHERE company_id = $2 AND feature_key = $3",
+         SET enabled = ?, updated_at = now()
+         WHERE company_id = ? AND feature_key = ?",
     )
     .bind(request.enabled)
-    .bind(company_id)
+    .bind(company_id.to_string())
     .bind(&key)
     .execute(&mut *transaction)
     .await?;
@@ -491,13 +568,28 @@ async fn set_business_type(
 ) -> Result<Json<CompanySummary>, ApiError> {
     let claims = request_claims(&headers, &state)?;
     let mut transaction = state.db.begin().await?;
-    let company_id = authorize_company(&mut transaction, &claims, Some(Role::Owner)).await?;
-    let company = sqlx::query_as::<_, (String, String)>(
-        "UPDATE companies SET business_type = $1, updated_at = now()
-         WHERE id = $2 RETURNING code, name",
+    let company_id = authorize_company(
+        &mut transaction,
+        &claims,
+        Some(Role::Owner),
+        state.database_engine,
+    )
+    .await?;
+    db_query!(
+        state.database_engine,
+        "UPDATE companies SET business_type = ?, updated_at = now()
+         WHERE id = ?",
     )
     .bind(request.business_type.as_str())
-    .bind(company_id)
+    .bind(company_id.to_string())
+    .execute(&mut *transaction)
+    .await?;
+    let company = db_query_as!(
+        state.database_engine,
+        (String, String),
+        "SELECT code, name FROM companies WHERE id = ?"
+    )
+    .bind(company_id.to_string())
     .fetch_optional(&mut *transaction)
     .await?
     .ok_or(ApiError::NotFound)?;
@@ -536,12 +628,15 @@ async fn list_company_users(
 ) -> Result<Json<Vec<CompanyUserRecord>>, ApiError> {
     let claims = request_claims(&headers, &state)?;
     let mut transaction = state.db.begin().await?;
-    let company_id = authorize_user_management(&mut transaction, &claims, None).await?;
-    let users = sqlx::query_as::<_, (Uuid, String, String, String, bool)>(
+    let company_id =
+        authorize_user_management(&mut transaction, &claims, None, state.database_engine).await?;
+    let users = db_query_as!(
+        state.database_engine,
+        (String, String, String, String, bool),
         "SELECT id, username, display_name, role, is_active
-         FROM company_users WHERE company_id = $1 ORDER BY created_at, username",
+         FROM company_users WHERE company_id = ? ORDER BY created_at, username",
     )
-    .bind(company_id)
+    .bind(company_id.to_string())
     .fetch_all(&mut *transaction)
     .await?;
     transaction.commit().await?;
@@ -549,7 +644,7 @@ async fn list_company_users(
         .into_iter()
         .map(|(id, username, display_name, role, is_active)| {
             Ok(CompanyUserRecord {
-                id,
+                id: parse_db_uuid(&id)?,
                 username,
                 display_name,
                 role: parse_role(&role)?,
@@ -579,16 +674,22 @@ async fn create_company_user(
     let password_hash = hash_password(&request.password)?;
 
     let mut transaction = state.db.begin().await?;
-    let company_id =
-        authorize_user_management(&mut transaction, &claims, Some(request.role)).await?;
+    let company_id = authorize_user_management(
+        &mut transaction,
+        &claims,
+        Some(request.role),
+        state.database_engine,
+    )
+    .await?;
     let user_id = Uuid::new_v4();
-    sqlx::query(
+    db_query!(
+        state.database_engine,
         "INSERT INTO company_users
          (id, company_id, username, display_name, password_hash, role)
-         VALUES ($1, $2, $3, $4, $5, $6)",
+         VALUES (?, ?, ?, ?, ?, ?)",
     )
-    .bind(user_id)
-    .bind(company_id)
+    .bind(user_id.to_string())
+    .bind(company_id.to_string())
     .bind(&username)
     .bind(request.display_name.trim())
     .bind(password_hash)
@@ -630,12 +731,15 @@ async fn set_company_user_status(
         ));
     }
     let mut transaction = state.db.begin().await?;
-    let company_id = authorize_company(&mut transaction, &claims, None).await?;
-    let target_role = sqlx::query_scalar::<_, String>(
-        "SELECT role FROM company_users WHERE id = $1 AND company_id = $2",
+    let company_id =
+        authorize_company(&mut transaction, &claims, None, state.database_engine).await?;
+    let target_role = db_query_scalar!(
+        state.database_engine,
+        String,
+        "SELECT role FROM company_users WHERE id = ? AND company_id = ?",
     )
-    .bind(user_id)
-    .bind(company_id)
+    .bind(user_id.to_string())
+    .bind(company_id.to_string())
     .fetch_optional(&mut *transaction)
     .await?
     .ok_or(ApiError::NotFound)?;
@@ -643,13 +747,14 @@ async fn set_company_user_status(
     if target_role == Role::Owner || !can_manage_role(claims.role, target_role) {
         return Err(ApiError::Forbidden);
     }
-    let result = sqlx::query(
-        "UPDATE company_users SET is_active = $1, updated_at = now()
-         WHERE id = $2 AND company_id = $3 AND role <> 'owner'",
+    let result = db_query!(
+        state.database_engine,
+        "UPDATE company_users SET is_active = ?, updated_at = now()
+         WHERE id = ? AND company_id = ? AND role <> 'owner'",
     )
     .bind(request.active)
-    .bind(user_id)
-    .bind(company_id)
+    .bind(user_id.to_string())
+    .bind(company_id.to_string())
     .execute(&mut *transaction)
     .await?;
     if result.rows_affected() == 0 {
@@ -678,52 +783,54 @@ async fn list_audit_events(
 ) -> Result<Json<Vec<AuditEventRecord>>, ApiError> {
     let claims = request_claims(&headers, &state)?;
     let mut transaction = state.db.begin().await?;
-    let company_id = authorize_company(&mut transaction, &claims, None).await?;
+    let company_id =
+        authorize_company(&mut transaction, &claims, None, state.database_engine).await?;
     if !matches!(claims.role, Role::Owner | Role::Admin) {
         return Err(ApiError::Forbidden);
     }
-    let events = sqlx::query_as::<
-        _,
+    let events = db_query_as!(
+        state.database_engine,
         (
-            Uuid,
             String,
             String,
             String,
-            Option<Uuid>,
-            serde_json::Value,
+            String,
+            Option<String>,
+            String,
             String,
         ),
-    >(
-        "SELECT e.id, u.display_name, e.action, e.entity_type, e.entity_id,
-                e.details, e.created_at::text
+        format!(
+            "SELECT e.id, u.display_name, e.action, e.entity_type, e.entity_id,
+                e.details, {}
          FROM audit_events e
          JOIN company_users u ON u.id = e.actor_user_id AND u.company_id = e.company_id
-         WHERE e.company_id = $1
+         WHERE e.company_id = ?
          ORDER BY e.created_at DESC
          LIMIT 100",
+            select_timestamp(state.database_engine, "e.created_at")
+        )
     )
-    .bind(company_id)
+    .bind(company_id.to_string())
     .fetch_all(&mut *transaction)
     .await?;
     transaction.commit().await?;
-    Ok(Json(
-        events
-            .into_iter()
-            .map(
-                |(id, actor_name, action, entity_type, entity_id, details, created_at)| {
-                    AuditEventRecord {
-                        id,
-                        actor_name,
-                        action,
-                        entity_type,
-                        entity_id,
-                        details,
-                        created_at,
-                    }
-                },
-            )
-            .collect(),
-    ))
+    let events = events
+        .into_iter()
+        .map(
+            |(id, actor_name, action, entity_type, entity_id, details, created_at)| {
+                Ok(AuditEventRecord {
+                    id: parse_db_uuid(&id)?,
+                    actor_name,
+                    action,
+                    entity_type,
+                    entity_id: entity_id.as_deref().map(parse_db_uuid).transpose()?,
+                    details: serde_json::from_str(&details).map_err(|_| ApiError::Internal)?,
+                    created_at,
+                })
+            },
+        )
+        .collect::<Result<Vec<_>, ApiError>>()?;
+    Ok(Json(events))
 }
 
 #[derive(Deserialize)]
@@ -746,23 +853,27 @@ async fn change_superadmin_password(
 ) -> Result<Json<PasswordChangedResponse>, ApiError> {
     let claims = request_claims(&headers, &state)?;
     let mut transaction = state.db.begin().await?;
-    let admin_id = authorize_superadmin(&mut transaction, &claims).await?;
+    let admin_id = authorize_superadmin(&mut transaction, &claims, state.database_engine).await?;
     validate_login_password(&request.current_password)?;
-    let current_hash =
-        sqlx::query_scalar::<_, String>("SELECT password_hash FROM super_admins WHERE id = $1")
-            .bind(admin_id)
-            .fetch_one(&mut *transaction)
-            .await?;
+    let current_hash = db_query_scalar!(
+        state.database_engine,
+        String,
+        "SELECT password_hash FROM super_admins WHERE id = ?"
+    )
+    .bind(admin_id.to_string())
+    .fetch_one(&mut *transaction)
+    .await?;
     if !verify_password(&request.current_password, &current_hash)? {
         return Err(ApiError::Unauthorized);
     }
     let new_hash = hash_password(&request.new_password)?;
-    sqlx::query(
-        "UPDATE super_admins SET password_hash = $1, updated_at = now()
-         WHERE id = $2",
+    db_query!(
+        state.database_engine,
+        "UPDATE super_admins SET password_hash = ?, updated_at = now()
+         WHERE id = ?",
     )
     .bind(new_hash)
-    .bind(admin_id)
+    .bind(admin_id.to_string())
     .execute(&mut *transaction)
     .await?;
     insert_audit_event(
@@ -787,26 +898,30 @@ async fn change_password(
 ) -> Result<Json<PasswordChangedResponse>, ApiError> {
     let claims = request_claims(&headers, &state)?;
     let mut transaction = state.db.begin().await?;
-    let company_id = authorize_company(&mut transaction, &claims, None).await?;
+    let company_id =
+        authorize_company(&mut transaction, &claims, None, state.database_engine).await?;
     validate_login_password(&request.current_password)?;
-    let current_hash = sqlx::query_scalar::<_, String>(
-        "SELECT password_hash FROM company_users WHERE id = $1 AND company_id = $2",
+    let current_hash = db_query_scalar!(
+        state.database_engine,
+        String,
+        "SELECT password_hash FROM company_users WHERE id = ? AND company_id = ?",
     )
-    .bind(claims.sub)
-    .bind(company_id)
+    .bind(claims.sub.to_string())
+    .bind(company_id.to_string())
     .fetch_one(&mut *transaction)
     .await?;
     if !verify_password(&request.current_password, &current_hash)? {
         return Err(ApiError::Unauthorized);
     }
     let new_hash = hash_password(&request.new_password)?;
-    sqlx::query(
-        "UPDATE company_users SET password_hash = $1, updated_at = now()
-         WHERE id = $2 AND company_id = $3",
+    db_query!(
+        state.database_engine,
+        "UPDATE company_users SET password_hash = ?, updated_at = now()
+         WHERE id = ? AND company_id = ?",
     )
     .bind(new_hash)
-    .bind(claims.sub)
-    .bind(company_id)
+    .bind(claims.sub.to_string())
+    .bind(company_id.to_string())
     .execute(&mut *transaction)
     .await?;
     insert_audit_event(
@@ -825,11 +940,12 @@ async fn change_password(
 }
 
 async fn authorize_user_management(
-    transaction: &mut Transaction<'_, Postgres>,
+    transaction: &mut Transaction<'_, Any>,
     claims: &Claims,
     target_role: Option<Role>,
+    database_engine: DatabaseEngine,
 ) -> Result<Uuid, ApiError> {
-    let company_id = authorize_company(transaction, claims, None).await?;
+    let company_id = authorize_company(transaction, claims, None, database_engine).await?;
     let allowed = target_role
         .map(|target| can_manage_role(claims.role, target))
         .unwrap_or(matches!(claims.role, Role::Owner | Role::Admin));
@@ -849,7 +965,8 @@ fn can_manage_role(actor: Role, target: Role) -> bool {
 }
 
 pub async fn bootstrap_superadmin(
-    pool: &sqlx::PgPool,
+    pool: &AnyPool,
+    database_engine: DatabaseEngine,
     username: &str,
     display_name: &str,
     password: &str,
@@ -858,35 +975,46 @@ pub async fn bootstrap_superadmin(
     validate_name(display_name)?;
     let password_hash = hash_password(password)?;
     let mut transaction = pool.begin().await?;
-    set_setting(&mut transaction, "app.is_super_admin", "true").await?;
-    sqlx::query(
-        "INSERT INTO super_admins (id, username, display_name, password_hash)
-         VALUES ($1, $2, $3, $4)
-         ON CONFLICT (username) DO NOTHING",
+    set_setting(
+        &mut transaction,
+        database_engine,
+        "app.is_super_admin",
+        "true",
     )
-    .bind(Uuid::new_v4())
-    .bind(username)
-    .bind(display_name.trim())
-    .bind(password_hash)
-    .execute(&mut *transaction)
     .await?;
+    let insert = match database_engine {
+        DatabaseEngine::PostgreSql => "INSERT INTO super_admins (id, username, display_name, password_hash) VALUES (?, ?, ?, ?) ON CONFLICT (username) DO NOTHING",
+        DatabaseEngine::MariaDb => "INSERT IGNORE INTO super_admins (id, username, display_name, password_hash) VALUES (?, ?, ?, ?)",
+    };
+    db_query!(database_engine, insert)
+        .bind(Uuid::new_v4().to_string())
+        .bind(username)
+        .bind(display_name.trim())
+        .bind(password_hash)
+        .execute(&mut *transaction)
+        .await?;
     transaction.commit().await?;
     Ok(())
 }
 
 async fn authorize_superadmin(
-    transaction: &mut Transaction<'_, Postgres>,
+    transaction: &mut Transaction<'_, Any>,
     claims: &Claims,
+    database_engine: DatabaseEngine,
 ) -> Result<Uuid, ApiError> {
     if claims.role != Role::SuperAdmin || claims.company_id.is_some() {
         return Err(ApiError::Forbidden);
     }
-    set_setting(transaction, "app.is_super_admin", "true").await?;
-    let active = sqlx::query_scalar::<_, bool>("SELECT is_active FROM super_admins WHERE id = $1")
-        .bind(claims.sub)
-        .fetch_optional(&mut **transaction)
-        .await?
-        .ok_or(ApiError::Unauthorized)?;
+    set_setting(transaction, database_engine, "app.is_super_admin", "true").await?;
+    let active = db_query_scalar!(
+        database_engine,
+        bool,
+        "SELECT is_active FROM super_admins WHERE id = ?"
+    )
+    .bind(claims.sub.to_string())
+    .fetch_optional(&mut **transaction)
+    .await?
+    .ok_or(ApiError::Unauthorized)?;
     if !active {
         return Err(ApiError::Unauthorized);
     }
@@ -894,23 +1022,26 @@ async fn authorize_superadmin(
 }
 
 async fn authorize_company(
-    transaction: &mut Transaction<'_, Postgres>,
+    transaction: &mut Transaction<'_, Any>,
     claims: &Claims,
     required_role: Option<Role>,
+    database_engine: DatabaseEngine,
 ) -> Result<Uuid, ApiError> {
     let company_id = claims.company_id.ok_or(ApiError::Forbidden)?;
     if claims.role == Role::SuperAdmin {
         return Err(ApiError::Forbidden);
     }
-    set_company_context(transaction, company_id).await?;
-    let current = sqlx::query_as::<_, (String, bool, String)>(
+    set_company_context(transaction, database_engine, company_id).await?;
+    let current = db_query_as!(
+        database_engine,
+        (String, bool, String),
         "SELECT u.role, u.is_active, c.status
          FROM company_users u
          JOIN companies c ON c.id = u.company_id
-         WHERE u.id = $1 AND u.company_id = $2",
+         WHERE u.id = ? AND u.company_id = ?",
     )
-    .bind(claims.sub)
-    .bind(company_id)
+    .bind(claims.sub.to_string())
+    .bind(company_id.to_string())
     .fetch_optional(&mut **transaction)
     .await?
     .ok_or(ApiError::Unauthorized)?;
@@ -927,18 +1058,29 @@ async fn authorize_company(
 }
 
 async fn set_company_context(
-    transaction: &mut Transaction<'_, Postgres>,
+    transaction: &mut Transaction<'_, Any>,
+    database_engine: DatabaseEngine,
     company_id: Uuid,
 ) -> Result<(), ApiError> {
-    set_setting(transaction, "app.company_id", &company_id.to_string()).await
+    set_setting(
+        transaction,
+        database_engine,
+        "app.company_id",
+        &company_id.to_string(),
+    )
+    .await
 }
 
 async fn set_setting(
-    transaction: &mut Transaction<'_, Postgres>,
+    transaction: &mut Transaction<'_, Any>,
+    database_engine: DatabaseEngine,
     key: &str,
     value: &str,
 ) -> Result<(), ApiError> {
-    sqlx::query_scalar::<_, String>("SELECT set_config($1, $2, true)")
+    if database_engine == DatabaseEngine::MariaDb {
+        return Ok(());
+    }
+    db_query_scalar!(database_engine, String, "SELECT set_config(?, ?, true)")
         .bind(key)
         .bind(value)
         .fetch_one(&mut **transaction)
@@ -947,21 +1089,23 @@ async fn set_setting(
 }
 
 async fn load_features(
-    transaction: &mut Transaction<'_, Postgres>,
+    transaction: &mut Transaction<'_, Any>,
     company_id: Uuid,
 ) -> Result<BTreeMap<String, bool>, ApiError> {
-    let rows = sqlx::query_as::<_, (String, bool)>(
+    let rows = db_query_as!(
+        transaction_engine(transaction),
+        (String, bool),
         "SELECT feature_key, enabled FROM company_features
-         WHERE company_id = $1 ORDER BY feature_key",
+         WHERE company_id = ? ORDER BY feature_key",
     )
-    .bind(company_id)
+    .bind(company_id.to_string())
     .fetch_all(&mut **transaction)
     .await?;
     Ok(rows.into_iter().collect())
 }
 
 async fn insert_audit_event(
-    transaction: &mut Transaction<'_, Postgres>,
+    transaction: &mut Transaction<'_, Any>,
     company_id: Option<Uuid>,
     actor_user_id: Option<Uuid>,
     actor_super_admin_id: Option<Uuid>,
@@ -970,19 +1114,19 @@ async fn insert_audit_event(
     entity_id: Option<Uuid>,
     details: serde_json::Value,
 ) -> Result<(), ApiError> {
-    sqlx::query(
+    db_query!(transaction_engine(transaction),
         "INSERT INTO audit_events
          (id, company_id, actor_user_id, actor_super_admin_id, action, entity_type, entity_id, details)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
     )
-    .bind(Uuid::new_v4())
-    .bind(company_id)
-    .bind(actor_user_id)
-    .bind(actor_super_admin_id)
+    .bind(Uuid::new_v4().to_string())
+    .bind(company_id.map(|id| id.to_string()))
+    .bind(actor_user_id.map(|id| id.to_string()))
+    .bind(actor_super_admin_id.map(|id| id.to_string()))
     .bind(action)
     .bind(entity_type)
-    .bind(entity_id)
-    .bind(details)
+    .bind(entity_id.map(|id| id.to_string()))
+    .bind(details.to_string())
     .execute(&mut **transaction)
     .await?;
     Ok(())
@@ -1004,6 +1148,66 @@ fn parse_role(role: &str) -> Result<Role, ApiError> {
         "cashier" => Ok(Role::Cashier),
         "warehouse" => Ok(Role::Warehouse),
         _ => Err(ApiError::Internal),
+    }
+}
+
+fn parse_db_uuid(value: &str) -> Result<Uuid, ApiError> {
+    Uuid::parse_str(value).map_err(|error| {
+        tracing::error!(error = %error, "Database returned an invalid UUID.");
+        ApiError::Internal
+    })
+}
+
+fn transaction_engine(transaction: &Transaction<'_, Any>) -> DatabaseEngine {
+    if transaction.backend_name() == "PostgreSQL" {
+        DatabaseEngine::PostgreSql
+    } else {
+        DatabaseEngine::MariaDb
+    }
+}
+
+fn adapt_sql(engine: DatabaseEngine, sql: impl AsRef<str>) -> String {
+    let sql = sql.as_ref();
+    if engine == DatabaseEngine::MariaDb {
+        return sql.to_owned();
+    }
+
+    let mut adapted = String::with_capacity(sql.len());
+    let mut placeholder = 0;
+    let mut quote = None;
+    let mut chars = sql.chars().peekable();
+    while let Some(character) = chars.next() {
+        if let Some(quote_character) = quote {
+            adapted.push(character);
+            if character == quote_character {
+                if let Some(next) = chars.next_if_eq(&quote_character) {
+                    adapted.push(next);
+                } else {
+                    quote = None;
+                }
+            }
+            continue;
+        }
+
+        match character {
+            '\'' | '"' | '`' => {
+                quote = Some(character);
+                adapted.push(character);
+            }
+            '?' => {
+                placeholder += 1;
+                adapted.push_str(&format!("${placeholder}"));
+            }
+            _ => adapted.push(character),
+        }
+    }
+    adapted
+}
+
+fn select_timestamp(engine: DatabaseEngine, column: &str) -> String {
+    match engine {
+        DatabaseEngine::PostgreSql => format!("{column}::text"),
+        DatabaseEngine::MariaDb => format!("CAST({column} AS CHAR)"),
     }
 }
 
@@ -1157,5 +1361,20 @@ mod tests {
         assert!(!can_manage_role(Role::Admin, Role::Owner));
         assert!(!can_manage_role(Role::Cashier, Role::Warehouse));
         assert!(can_manage_role(Role::Owner, Role::Admin));
+    }
+
+    #[test]
+    fn database_sql_uses_the_selected_placeholder_dialect() {
+        assert_eq!(
+            adapt_sql(
+                DatabaseEngine::PostgreSql,
+                "SELECT ? WHERE name = '?' AND id = ?"
+            ),
+            "SELECT $1 WHERE name = '?' AND id = $2"
+        );
+        assert_eq!(
+            adapt_sql(DatabaseEngine::MariaDb, "SELECT ? WHERE id = ?"),
+            "SELECT ? WHERE id = ?"
+        );
     }
 }

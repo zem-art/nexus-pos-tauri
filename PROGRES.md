@@ -40,14 +40,14 @@ membuktikan fitur bekerja end-to-end.
 | Fondasi | Kerangka desktop Tauri dan frontend React | Ada terbatas |
 | Fondasi | Tema terang/gelap | Ada terbatas; tersimpan lokal, belum diuji menyeluruh |
 | Fondasi | Login company + username + password, ganti password, sesi | Ada; API Rust, Argon2, JWT 8 jam, token hanya di memori Tauri |
-| Fondasi | Super Admin, pembuatan Owner dan aktivasi company | Ada; belum diuji dengan PostgreSQL berjalan |
-| Fondasi | Isolasi tenant dan pemeriksaan akses di backend | Ada; klaim token + filter company + RLS, belum diuji integrasi |
+| Fondasi | Super Admin, pembuatan Owner dan aktivasi company | Ada; perlu uji alur database |
+| Fondasi | Isolasi tenant dan pemeriksaan akses di backend | Ada; klaim token + filter company + RLS PostgreSQL; MariaDB test hanya filter backend |
 | Fondasi | Role Owner, Admin/Manajer, Kasir, Gudang | Ada untuk login dan pengelolaan akun; PIN Kasir belum ada |
 | Fondasi | Jenis usaha dan feature flags per company | Ada; perubahan jenis tidak menghapus data dan mempertahankan flags |
 | Fondasi | Akun company, penonaktifan akun dan audit dasar | Ada; Owner/Admin dapat mengelola akun sesuai role |
 | Fondasi | SQLite lokal dan login offline | Belum ada; tetap tahap 4 |
-| Fondasi | API Axum, skema PostgreSQL, migrasi identitas | Ada di source; belum di-deploy atau diuji terhadap server PostgreSQL |
-| Fondasi | Tes otomatis dan audit aktivitas | 6 unit test Rust lulus; audit company dasar ada; belum ada tes PostgreSQL/UI end-to-end |
+| Fondasi | API Axum, skema PostgreSQL/MariaDB, migrasi identitas | Ada; dua set migrasi tersedia, koneksi/alur database end-to-end belum diuji |
+| Fondasi | Tes otomatis dan audit aktivitas | 9 unit test Rust lulus; audit company dasar ada; belum ada tes database/UI end-to-end |
 | Produk | Kategori, produk, SKU/barcode, harga modal/jual, foto | Belum ada |
 | Produk | Varian, multi-satuan, harga grosir, ekspor/impor | Belum ada |
 | Stok | Pergerakan stok, stok opname, batas minimum, riwayat | Belum ada |
@@ -118,12 +118,23 @@ bawah untuk perencanaan awal, bukan penawaran.
 Implementasi Tahap 1 mengikuti pilihan ini. Pilihan layanan VPS, domain/TLS,
 backup, dan deployment production tetap perlu ditentukan sebelum peluncuran.
 
+**Perubahan untuk pengujian lokal:** pengguna meminta MariaDB/MySQL karena
+PostgreSQL belum tersedia di laptop. MariaDB didukung sementara sebagai mode
+development (`NEXUS_DATABASE=mariadb`) dengan skema dan migrasi terpisah.
+Server menolak mode MariaDB jika `NEXUS_ENV=production`; mode ini tidak
+memiliki PostgreSQL RLS, URL database-nya dibatasi ke localhost, dan API hanya
+boleh bind ke loopback. Ini bukan rekomendasi deployment. Saat beralih ke
+PostgreSQL, set `NEXUS_DATABASE=postgres`, gunakan URL PostgreSQL, dan jalankan
+migrasi PostgreSQL. Migrasi `0002` mengonversi kolom UUID/JSON ke representasi
+teks tanpa menghapus nilai agar query kompatibel; backup tetap wajib sebelum
+migrasi pada database yang sudah berisi data.
+
 ## Rencana tahap
 
 | Tahap | Cakupan | Status |
 |---|---|---|
 | 0 | Audit kondisi saat ini, rancangan skema/tenant/sinkronisasi, pilihan backend dan rencana | Selesai; disetujui |
-| 1 | Multi-company, login, role, jenis usaha/feature flags, fondasi database/migrasi yang siap offline | Implementasi tersedia; menunggu validasi PostgreSQL dan checklist pengguna |
+| 1 | Multi-company, login, role, jenis usaha/feature flags, fondasi database/migrasi yang siap offline | Implementasi tersedia; menunggu uji lokal MariaDB dan checklist pengguna |
 | 2 | Produk, katalog, satuan/varian dasar, stok dan ledger | Belum dimulai |
 | 3 | Kasir, pembayaran, struk | Belum dimulai |
 | 4 | Login offline, outbox, sinkronisasi, konflik dan status koneksi | Belum dimulai |
@@ -147,21 +158,31 @@ backup, dan deployment production tetap perlu ditentukan sebelum peluncuran.
 - Semua jenis usaha mendapat fitur inti yang sama; fitur khusus punya default
   per jenis dan tetap bisa diubah Owner. Perubahan jenis tidak menghapus atau
   mengubah pilihan fitur yang sudah tersimpan.
+- Backend sekarang dapat memilih driver PostgreSQL atau MariaDB melalui
+  `NEXUS_DATABASE`; MariaDB dibatasi hanya untuk development/uji coba. Migrasi
+  MariaDB terpisah ada di `server/migrations/mariadb`, sedangkan skema
+  PostgreSQL/RLS tetap dipertahankan untuk production.
+- Form login diperjelas: input terang berwarna putih dengan teks gelap dan
+  placeholder yang terbaca, sedangkan tema gelap memakai slate yang tidak
+  hitam pekat.
 - Validasi terbaru: `pnpm.cmd build`, `cargo test --manifest-path
-  server\Cargo.toml` (6 tes), `cargo check --manifest-path
+  server\Cargo.toml` (9 tes), `cargo check --manifest-path
   src-tauri\Cargo.toml`, serta `cargo fmt --check` berhasil. Bundle frontend
   276 KB (84 KB gzip); tersisa peringatan data Browserslist lama.
 - `pnpm.cmd exec eslint src` masih melaporkan satu error lama di `src/main.tsx`
   terkait assertion tipe dan empat peringatan import type. Error floating
   promise pada alur login, navigasi, dan logout yang disentuh di Tahap 1 sudah
   diperbaiki; tidak ada error lint tambahan pada alur tersebut.
-- PostgreSQL, Docker, dan `psql` tidak tersedia di lingkungan ini. Karena itu
-  migrasi SQL, RLS lintas-company, bootstrap akun, dan alur UI/API belum diuji
-  end-to-end. Tidak ada akun demo/password bawaan; ikuti langkah membuat dua
-  company uji di `README.md` menggunakan password yang Anda tentukan.
+- `cargo check` server lulus setelah penambahan SQLx Any untuk kedua driver.
+  Service XAMPP MariaDB 10.4.32 terdeteksi aktif di port lokal 3306, tetapi
+  database dan akun khusus uji belum disiapkan/dikonfigurasi; migrasi serta
+  alur UI/API karena itu belum dijalankan end-to-end. RLS PostgreSQL tetap
+  belum diuji. Tidak ada akun demo/password bawaan; ikuti langkah MariaDB dan
+  checklist di `README.md` dengan akun uji khusus.
 - `pnpm tauri:dev` belum dijalankan. Build Rust Tauri berhasil, tetapi belum
   memverifikasi koneksi aplikasi ke server yang berjalan.
 
 **Batas kerja saat ini:** berhenti setelah Tahap 1 sesuai permintaan. Jangan
-mulai Tahap 2 sebelum pengguna menjalankan server PostgreSQL dan checklist
-Tahap 1, lalu melaporkan hasilnya.
+mulai Tahap 2 sebelum pengguna menjalankan server MariaDB uji lokal dan
+checklist Tahap 1, lalu melaporkan hasilnya. Sebelum production, migrasikan dan
+uji jalur PostgreSQL/RLS secara terpisah.

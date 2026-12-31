@@ -1,5 +1,5 @@
+use nexus_pos_server::database::{connect_pool, run_migrations, DatabaseEngine};
 use nexus_pos_server::{app, AppState};
-use sqlx::{postgres::PgPoolOptions, PgPool};
 use std::{env, net::SocketAddr};
 use tower_http::{
     cors::{AllowOrigin, CorsLayer},
@@ -20,18 +20,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if !matches!(environment.as_str(), "development" | "production") {
         return Err("NEXUS_ENV harus development atau production.".into());
     }
+    let database_engine = DatabaseEngine::from_env()?;
+    database_engine.validate_environment(&environment)?;
     let database_url = required_env("DATABASE_URL")?;
+    database_engine.validate_url(&database_url)?;
     let migrator_url = env::var("MIGRATOR_DATABASE_URL").ok();
     if environment == "production" && migrator_url.is_none() {
         return Err("MIGRATOR_DATABASE_URL wajib diatur di production.".into());
     }
 
     let migration_url = migrator_url.as_deref().unwrap_or(&database_url);
-    let migration_pool = PgPoolOptions::new()
-        .max_connections(2)
-        .connect(migration_url)
-        .await?;
-    sqlx::migrate!("./migrations").run(&migration_pool).await?;
+    database_engine.validate_url(migration_url)?;
+    let migration_pool = connect_pool(migration_url, 2).await?;
+    run_migrations(database_engine, &migration_pool).await?;
     if migrator_url.is_some() {
         migration_pool.close().await;
     } else {
@@ -40,11 +41,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         );
     }
 
-    let db = PgPoolOptions::new()
-        .max_connections(10)
-        .connect(&database_url)
-        .await?;
-    validate_database_role(&db, &environment).await?;
+    let db = connect_pool(&database_url, 10).await?;
+    if database_engine == DatabaseEngine::PostgreSql {
+        validate_database_role(&db, &environment).await?;
+    } else {
+        tracing::warn!("Mode uji coba MariaDB aktif; PostgreSQL RLS tidak tersedia. Jangan gunakan untuk production.");
+    }
 
     let jwt_secret = required_env("JWT_SECRET")?.into_bytes();
     if jwt_secret.len() < 32 {
@@ -53,8 +55,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let address: SocketAddr = env::var("NEXUS_BIND")
         .unwrap_or_else(|_| "127.0.0.1:8080".to_owned())
         .parse()?;
+    database_engine.validate_bind(address)?;
     let cors = cors_layer()?;
-    let app = app(AppState::new(db, jwt_secret))
+    let app = app(AppState::new(db, database_engine, jwt_secret))
         .layer(cors)
         .layer(TraceLayer::new_for_http());
     let listener = tokio::net::TcpListener::bind(address).await?;
@@ -64,7 +67,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 async fn validate_database_role(
-    pool: &PgPool,
+    pool: &sqlx::AnyPool,
     environment: &str,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let elevated: bool = sqlx::query_scalar(
