@@ -23,53 +23,36 @@ menaruhnya di jaringan publik. API tetap memeriksa company dan role pada setiap
 permintaan; mode ini hanya menerima database dan bind API localhost.
 Production tetap wajib PostgreSQL dengan RLS.
 
-1. Pasang MariaDB Community Server untuk Windows dari
-   [situs resmi MariaDB](https://mariadb.org/download/), lalu pastikan service
-   MariaDB berjalan. Jika memakai XAMPP, MariaDB biasanya sudah disertakan;
-   gunakan client `C:\xampp\mysql\bin\mysql.exe`.
-2. Masuk sebagai administrator (`mariadb -u root -p` atau `mysql -u root -p`)
-   dan buat database serta akun uji. Di XAMPP, jalankan
-   `C:\xampp\mysql\bin\mysql.exe -u root -p`:
-
-```sql
-CREATE DATABASE nexus_pos CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE USER 'nexus_test'@'127.0.0.1' IDENTIFIED BY 'ganti-password-uji';
-GRANT ALL PRIVILEGES ON nexus_pos.* TO 'nexus_test'@'127.0.0.1';
-FLUSH PRIVILEGES;
-```
-
-3. Dari root repository, buat konfigurasi lokal:
+Pastikan MariaDB/XAMPP berjalan di port `3306`, `cargo`, `pnpm`, dan Node.js
+tersedia. Script menemukan `mysql.exe` melalui `PATH` atau instalasi XAMPP pada
+`C:\xampp`/`D:\xampp`. Dari root repository, jalankan:
 
 ```powershell
-Copy-Item server\mariadb.env.example server\.env
+pnpm.cmd pos:dev
 ```
 
-Edit `server\.env`: ganti password MariaDB pada kedua URL dan ubah
-`JWT_SECRET` menjadi nilai acak minimal 32 byte. File `.env` diabaikan Git.
-Contoh URL database untuk uji lokal adalah `mysql://nexus_test:PASSWORD@127.0.0.1:3306/nexus_pos`.
-Migrasi MariaDB khusus uji coba ada di `server\migrations\mariadb`; API otomatis
-memilih migrasi tersebut dari `NEXUS_DATABASE=mariadb`.
-Data uji pada MariaDB terpisah dan tidak otomatis dipindahkan ke PostgreSQL.
-Saat beralih untuk production, gunakan database PostgreSQL tersendiri dan
-ubah `NEXUS_DATABASE`, `DATABASE_URL`, serta `MIGRATOR_DATABASE_URL`.
+Pada penggunaan pertama, script akan meminta kredensial administrator MariaDB
+dan kredensial Super Admin yang ingin dibuat. Script membuat database
+`nexus_pos` hanya jika belum ada, membuat akun database khusus uji dengan hak
+hanya pada database tersebut, membuat `server\.env` dengan secret acak, lalu
+menjalankan API dan aplikasi desktop. Password administrator database hanya
+dipakai sementara dan tidak disimpan. Database yang sudah ada tidak dihapus.
+Simpan username/password Super Admin yang Anda masukkan untuk login, lalu
+daftarkan company dan akun Owner dari aplikasi.
 
-Jalankan perintah berikut dari folder `server` di PowerShell:
+Pada pemakaian berikutnya, perintah yang sama memakai konfigurasi yang sudah
+ada. API berjalan di jendela PowerShell terpisah; biarkan tetap terbuka selama
+menguji aplikasi dan tutup jendela itu setelah selesai. File `server\.env`
+diabaikan Git. Bila file konfigurasi sudah ada tetapi bukan mode MariaDB
+development, script berhenti tanpa mengubahnya.
 
-```powershell
-Set-Location server
-$env:NEXUS_SUPERADMIN_USERNAME = "admin-utama"
-$env:NEXUS_SUPERADMIN_NAME = "Administrator"
-$env:NEXUS_SUPERADMIN_PASSWORD = "<password-kuat-minimal-12-karakter>"
-cargo run --bin bootstrap_superadmin
-cargo run --bin nexus-pos-server
-```
+Data MariaDB uji coba tidak otomatis dipindahkan ke PostgreSQL. Saat beralih
+untuk production, gunakan database PostgreSQL tersendiri dan ubah
+`NEXUS_DATABASE`, `DATABASE_URL`, serta `MIGRATOR_DATABASE_URL` secara sengaja.
+Jangan gunakan script atau database lokal ini untuk production.
 
-Biarkan terminal API tetap berjalan. Dari terminal kedua di root repository:
-
-```powershell
-$env:NEXUS_API_URL = "http://127.0.0.1:8080"
-pnpm.cmd tauri:dev
-```
+Migrasi MariaDB khusus uji coba ada di `server\migrations\mariadb`; API
+memilihnya berdasarkan `NEXUS_DATABASE=mariadb`.
 
 ## Jalur PostgreSQL untuk production
 
@@ -102,11 +85,11 @@ server mulai. Migrasi PostgreSQL `0002` mengonversi ID UUID dan audit JSON ke
 teks untuk kompatibilitas lintas driver tanpa menghapus nilainya. Buat backup
 dan uji migrasi pada salinan database sebelum menjalankannya pada data penting.
 
-## Membuat akun Super Admin
+## Bootstrap Super Admin manual (opsional)
 
-Dari PowerShell, masuk ke folder `server`, set kredensial bootstrap hanya di
-environment terminal, lalu jalankan perintah bootstrap. Bootstrap tidak
-mengganti password akun yang sudah ada:
+Bagian ini hanya diperlukan bila menjalankan bootstrap secara manual. Untuk
+uji coba MariaDB lokal, gunakan `pnpm.cmd pos:dev` seperti langkah di atas.
+Bootstrap tidak mengganti password akun yang sudah ada:
 
 ```powershell
 Set-Location server

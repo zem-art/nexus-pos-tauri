@@ -47,6 +47,7 @@ membuktikan fitur bekerja end-to-end.
 | Fondasi | Akun company, penonaktifan akun dan audit dasar | Ada; Owner/Admin dapat mengelola akun sesuai role |
 | Fondasi | SQLite lokal dan login offline | Belum ada; tetap tahap 4 |
 | Fondasi | API Axum, skema PostgreSQL/MariaDB, migrasi identitas | Ada; dua set migrasi tersedia, koneksi/alur database end-to-end belum diuji |
+| Fondasi | Setup uji MariaDB satu perintah di Windows | Ada; `pnpm.cmd pos:dev` membuat konfigurasi, akun database terbatas, bootstrap Super Admin, dan menjalankan API/Tauri; belum diuji pada laptop pengguna |
 | Fondasi | Tes otomatis dan audit aktivitas | 9 unit test Rust lulus; audit company dasar ada; belum ada tes database/UI end-to-end |
 | Produk | Kategori, produk, SKU/barcode, harga modal/jual, foto | Belum ada |
 | Produk | Varian, multi-satuan, harga grosir, ekspor/impor | Belum ada |
@@ -165,6 +166,16 @@ migrasi pada database yang sudah berisi data.
 - Form login diperjelas: input terang berwarna putih dengan teks gelap dan
   placeholder yang terbaca, sedangkan tema gelap memakai slate yang tidak
   hitam pekat.
+- Ditambahkan `pnpm.cmd pos:dev` untuk setup uji lokal Windows: meminta
+  kredensial admin MariaDB dan Super Admin, membuat database hanya jika belum
+  ada, memberi akun aplikasi akses hanya ke `nexus_pos`, menghasilkan secret
+  lokal, lalu membuka API dan Tauri. Kredensial admin database tidak disimpan;
+  konfigurasi MariaDB yang sudah ada digunakan ulang, sementara konfigurasi
+  PostgreSQL/production ditolak tanpa ditimpa.
+- Pemeriksaan setelah penambahan launcher: parser PowerShell dan JSON
+  `package.json` lulus, `pnpm.cmd build` lulus, 9 tes server Rust lulus, dan
+  `git diff --check` bersih. Build frontend masih menampilkan peringatan
+  Browserslist lama yang tidak terkait perubahan ini.
 - Validasi terbaru: `pnpm.cmd build`, `cargo test --manifest-path
   server\Cargo.toml` (9 tes), `cargo check --manifest-path
   src-tauri\Cargo.toml`, serta `cargo fmt --check` berhasil. Bundle frontend
@@ -181,6 +192,8 @@ migrasi pada database yang sudah berisi data.
   checklist di `README.md` dengan akun uji khusus.
 - `pnpm tauri:dev` belum dijalankan. Build Rust Tauri berhasil, tetapi belum
   memverifikasi koneksi aplikasi ke server yang berjalan.
+- Script setup satu-perintah belum diuji terhadap service MariaDB pengguna
+  karena perlu kredensial administrator MariaDB dan pembuatan akun lokal.
 
 **Batas kerja saat ini:** berhenti setelah Tahap 1 sesuai permintaan. Jangan
 mulai Tahap 2 sebelum pengguna menjalankan server MariaDB uji lokal dan
