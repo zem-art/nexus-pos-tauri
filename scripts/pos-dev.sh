@@ -73,8 +73,10 @@ EOF
 
     cat > "$sql_file" <<EOF
 CREATE DATABASE IF NOT EXISTS nexus_pos CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE USER '$db_username'@'127.0.0.1' IDENTIFIED BY '$db_password';
+CREATE USER IF NOT EXISTS '$db_username'@'127.0.0.1' IDENTIFIED BY '$db_password';
+CREATE USER IF NOT EXISTS '$db_username'@'localhost' IDENTIFIED BY '$db_password';
 GRANT ALL PRIVILEGES ON nexus_pos.* TO '$db_username'@'127.0.0.1';
+GRANT ALL PRIVILEGES ON nexus_pos.* TO '$db_username'@'localhost';
 FLUSH PRIVILEGES;
 EOF
     chmod 600 "$sql_file"
@@ -125,7 +127,7 @@ initialize_superadmin() {
     export NEXUS_SUPERADMIN_PASSWORD="$password"
     export NEXUS_ENV=development
     export NEXUS_DATABASE=mariadb
-    local db_url="mysql://$db_username:$db_password@127.0.0.1:3306/nexus_pos"
+    local db_url="mysql://$db_username:$db_password@localhost:3306/nexus_pos"
     export DATABASE_URL="$db_url"
     export MIGRATOR_DATABASE_URL="$db_url"
     export JWT_SECRET="$jwt_secret"
@@ -153,6 +155,7 @@ DATABASE_URL=$db_url
 MIGRATOR_DATABASE_URL=$db_url
 JWT_SECRET=$jwt_secret
 NEXUS_BIND=127.0.0.1:8080
+NEXUS_ALLOWED_ORIGINS=http://localhost:1420,tauri://localhost,http://tauri.localhost
 NEXUS_ALLOWED_ORIGINS=http://localhost:1420,tauri://localhost,http://tauri.localhost
 EOF
     chmod 600 "$ENV_FILE"
