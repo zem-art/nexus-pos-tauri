@@ -126,12 +126,15 @@ async fn company_login(
         &company.0,
     )
     .await?;
+    let password_hash = select_text(state.database_engine, "password_hash");
     let user = db_query_as!(
         state.database_engine,
         (String, String, String, String, String),
-        "SELECT id, username, display_name, password_hash,
-                CASE WHEN is_active THEN 'true' ELSE 'false' END
-         FROM company_users WHERE company_id = ? AND username = ?",
+        format!(
+            "SELECT id, username, display_name, {password_hash},
+                    CASE WHEN is_active THEN 'true' ELSE 'false' END
+             FROM company_users WHERE company_id = ? AND username = ?"
+        ),
     )
     .bind(&company.0)
     .bind(&username)
@@ -207,12 +210,15 @@ async fn superadmin_login(
         &username,
     )
     .await?;
+    let password_hash = select_text(state.database_engine, "password_hash");
     let user = db_query_as!(
         state.database_engine,
         (String, String, String, String, String),
-        "SELECT id, username, display_name, password_hash,
-                CASE WHEN is_active THEN 'true' ELSE 'false' END
-         FROM super_admins WHERE username = ?",
+        format!(
+            "SELECT id, username, display_name, {password_hash},
+                    CASE WHEN is_active THEN 'true' ELSE 'false' END
+             FROM super_admins WHERE username = ?"
+        ),
     )
     .bind(&username)
     .fetch_optional(&mut *transaction)
@@ -807,12 +813,13 @@ async fn list_audit_events(
         ),
         format!(
             "SELECT e.id, u.display_name, e.action, e.entity_type, e.entity_id,
-                e.details, {}
+                {}, {}
          FROM audit_events e
          JOIN company_users u ON u.id = e.actor_user_id AND u.company_id = e.company_id
          WHERE e.company_id = ?
          ORDER BY e.created_at DESC
          LIMIT 100",
+            select_text(state.database_engine, "e.details"),
             select_timestamp(state.database_engine, "e.created_at")
         )
     )
@@ -861,10 +868,11 @@ async fn change_superadmin_password(
     let mut transaction = state.db.begin().await?;
     let admin_id = authorize_superadmin(&mut transaction, &claims, state.database_engine).await?;
     validate_login_password(&request.current_password)?;
+    let password_hash = select_text(state.database_engine, "password_hash");
     let current_hash = db_query_scalar!(
         state.database_engine,
         String,
-        "SELECT password_hash FROM super_admins WHERE id = ?"
+        format!("SELECT {password_hash} FROM super_admins WHERE id = ?")
     )
     .bind(admin_id.to_string())
     .fetch_one(&mut *transaction)
@@ -907,10 +915,11 @@ async fn change_password(
     let company_id =
         authorize_company(&mut transaction, &claims, None, state.database_engine).await?;
     validate_login_password(&request.current_password)?;
+    let password_hash = select_text(state.database_engine, "password_hash");
     let current_hash = db_query_scalar!(
         state.database_engine,
         String,
-        "SELECT password_hash FROM company_users WHERE id = ? AND company_id = ?",
+        format!("SELECT {password_hash} FROM company_users WHERE id = ? AND company_id = ?"),
     )
     .bind(claims.sub.to_string())
     .bind(company_id.to_string())
@@ -1238,6 +1247,13 @@ fn select_timestamp(engine: DatabaseEngine, column: &str) -> String {
     }
 }
 
+fn select_text(engine: DatabaseEngine, column: &str) -> String {
+    match engine {
+        DatabaseEngine::PostgreSql => format!("{column}::text"),
+        DatabaseEngine::MariaDb => format!("CAST({column} AS CHAR)"),
+    }
+}
+
 fn normalize_company_code(value: &str) -> Result<String, ApiError> {
     let value = value.trim().to_ascii_uppercase();
     if !(3..=32).contains(&value.len())
@@ -1412,5 +1428,17 @@ mod tests {
         assert!(!parse_db_bool("false").unwrap());
         assert!(!parse_db_bool("0").unwrap());
         assert!(parse_db_bool("yes").is_err());
+    }
+
+    #[test]
+    fn text_columns_are_cast_for_each_database_driver() {
+        assert_eq!(
+            select_text(DatabaseEngine::PostgreSql, "password_hash"),
+            "password_hash::text"
+        );
+        assert_eq!(
+            select_text(DatabaseEngine::MariaDb, "password_hash"),
+            "CAST(password_hash AS CHAR)"
+        );
     }
 }

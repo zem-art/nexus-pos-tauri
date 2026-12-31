@@ -46,9 +46,9 @@ membuktikan fitur bekerja end-to-end.
 | Fondasi | Jenis usaha dan feature flags per company | Ada; perubahan jenis tidak menghapus data dan mempertahankan flags |
 | Fondasi | Akun company, penonaktifan akun dan audit dasar | Ada; Owner/Admin dapat mengelola akun sesuai role |
 | Fondasi | SQLite lokal dan login offline | Belum ada; tetap tahap 4 |
-| Fondasi | API Axum, skema PostgreSQL/MariaDB, migrasi identitas | Ada; migrasi lokal dan bootstrap Super Admin berhasil di MariaDB; alur login/API masih perlu diuji ulang setelah perbaikan kompatibilitas boolean |
-| Fondasi | Setup uji MariaDB satu perintah di Windows | Ada; pengguna berhasil memperbaiki tabel sistem MariaDB, membuat konfigurasi dan bootstrap Super Admin; uji login menemukan inkompatibilitas SQLx Any untuk TINYINT yang sudah diperbaiki, menunggu uji ulang |
-| Fondasi | Tes otomatis dan audit aktivitas | 10 unit test Rust lulus; audit company dasar ada; belum ada tes database/UI end-to-end |
+| Fondasi | API Axum, skema PostgreSQL/MariaDB, migrasi identitas | Ada; migrasi lokal dan bootstrap Super Admin berhasil di MariaDB; uji login menemukan inkompatibilitas decoder boolean/TEXT SQLx Any yang sudah diperbaiki, menunggu uji ulang |
+| Fondasi | Setup uji MariaDB satu perintah di Windows | Ada; pengguna berhasil memperbaiki tabel sistem MariaDB, membuat konfigurasi dan bootstrap Super Admin; uji login masih perlu diulang setelah perbaikan kompatibilitas boolean dan TEXT |
+| Fondasi | Tes otomatis dan audit aktivitas | 11 unit test Rust lulus; audit company dasar ada; belum ada tes database/UI end-to-end |
 | Produk | Kategori, produk, SKU/barcode, harga modal/jual, foto | Belum ada |
 | Produk | Varian, multi-satuan, harga grosir, ekspor/impor | Belum ada |
 | Stok | Pergerakan stok, stok opname, batas minimum, riwayat | Belum ada |
@@ -179,6 +179,10 @@ migrasi pada database yang sudah berisi data.
   boolean MariaDB menjadi teks `true`/`false` sebelum decoding SQLx Any, karena
   driver Any tidak mendukung pembacaan native `TINYINT` MariaDB. Ditambahkan
   unit test untuk nilai boolean yang diterima/ditolak.
+- Kolom MariaDB bertipe `TEXT`/`LONGTEXT` yang dipakai sebagai string (hash
+  password dan detail audit) kini di-cast ke teks secara spesifik per driver
+  (`CAST(... AS CHAR)` di MariaDB, `::text` di PostgreSQL), menghindari hasil
+  MySQL `BLOB` yang tidak dapat didecode sebagai Rust `String`.
 - Pemeriksaan setelah penambahan launcher: parser PowerShell dan JSON
   `package.json` lulus, `pnpm.cmd build` lulus, 9 tes server Rust lulus, dan
   `git diff --check` bersih. Build frontend masih menampilkan peringatan
@@ -200,11 +204,12 @@ migrasi pada database yang sudah berisi data.
 - `pnpm tauri:dev` belum dijalankan. Build Rust Tauri berhasil, tetapi belum
   memverifikasi koneksi aplikasi ke server yang berjalan.
 - Pengguna berhasil memperbaiki dan memverifikasi tabel `mysql.global_priv`
-  serta `mysql.db`; setup membuat konfigurasi lokal, bootstrap Super Admin
-  `admin`, dan menjalankan API/Tauri. Login kemudian gagal akibat tipe `TINYINT`
-  MariaDB pada SQLx Any. Perbaikannya sudah diterapkan dan 10 unit test serta
-  `cargo check` server lulus; login real MariaDB harus dicoba ulang setelah
-  menghentikan API lama dan memulai ulang `pnpm run pos:dev`.
+  serta `mysql.db`; setup membuat konfigurasi lokal, bootstrap Super Admin,
+  dan menjalankan API/Tauri. Percobaan login mengungkap inkompatibilitas SQLx
+  Any untuk `TINYINT` lalu `TEXT` MariaDB. Keduanya sudah diperbaiki; 11 unit
+  test, `cargo check`, format, dan `git diff --check` lulus. Login real MariaDB
+  harus dicoba ulang setelah menghentikan API lama dan memulai ulang
+  `pnpm run pos:dev`.
 - Parser PowerShell dan simulasi penangkapan stderr proses native lulus setelah
   penambahan diagnostik; migrasi serta alur API/UI end-to-end masih belum
   terverifikasi.

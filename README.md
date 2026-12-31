@@ -91,10 +91,11 @@ Jika `mysqlcheck` gagal, jangan lanjut mengubah tabel sistem secara manual.
 Pulihkan dari backup MariaDB atau periksa instalasi/datadir bersama log server
 terlebih dahulu.
 
-Jika server lama menampilkan `driver does not support MySqlTypeInfo { type:
-Tiny }` saat login, hentikan jendela API lama dengan `Ctrl+C`, tutup aplikasi,
-lalu jalankan kembali `pnpm run pos:dev` dari root repository agar server Rust
-dibangun ulang dengan kompatibilitas tipe boolean MariaDB.
+Jika server lama menampilkan error SQLx tentang `MySqlTypeInfo` bertipe `Tiny`
+atau kolom `BLOB` yang diminta sebagai `String`, hentikan jendela API lama
+dengan `Ctrl+C`, tutup aplikasi, lalu jalankan kembali `pnpm run pos:dev` dari
+root repository agar server Rust dibangun ulang dengan kompatibilitas tipe
+boolean dan teks MariaDB.
 
 ## Jalur PostgreSQL untuk production
 
