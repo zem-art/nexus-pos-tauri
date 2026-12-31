@@ -800,32 +800,84 @@ async fn list_audit_events(
     if !matches!(claims.role, Role::Owner | Role::Admin) {
         return Err(ApiError::Forbidden);
     }
-    let events = db_query_as!(
-        state.database_engine,
-        (
-            String,
-            String,
-            String,
-            String,
-            Option<String>,
-            String,
-            String,
-        ),
-        format!(
-            "SELECT e.id, u.display_name, e.action, e.entity_type, e.entity_id,
-                {}, {}
-         FROM audit_events e
-         JOIN company_users u ON u.id = e.actor_user_id AND u.company_id = e.company_id
-         WHERE e.company_id = ?
-         ORDER BY e.created_at DESC
-         LIMIT 100",
-            select_text(state.database_engine, "e.details"),
-            select_timestamp(state.database_engine, "e.created_at")
-        )
-    )
-    .bind(company_id.to_string())
-    .fetch_all(&mut *transaction)
-    .await?;
+    type AuditEventRow = (
+        String,
+        String,
+        String,
+        String,
+        Option<String>,
+        String,
+        String,
+    );
+    let events: Vec<AuditEventRow> = match state.database_engine {
+        DatabaseEngine::PostgreSql => {
+            db_query_as!(
+                state.database_engine,
+                AuditEventRow,
+                format!(
+                    "SELECT e.id, u.display_name, e.action, e.entity_type, e.entity_id,
+                        {}, {}
+                 FROM audit_events e
+                 JOIN company_users u ON u.id = e.actor_user_id AND u.company_id = e.company_id
+                 WHERE e.company_id = ?
+                 ORDER BY e.created_at DESC
+                 LIMIT 100",
+                    select_text(state.database_engine, "e.details"),
+                    select_timestamp(state.database_engine, "e.created_at")
+                )
+            )
+            .bind(company_id.to_string())
+            .fetch_all(&mut *transaction)
+            .await?
+        }
+        DatabaseEngine::MariaDb => {
+            let rows = db_query_as!(
+                state.database_engine,
+                (
+                    String,
+                    String,
+                    String,
+                    String,
+                    Option<String>,
+                    Vec<u8>,
+                    String,
+                ),
+                format!(
+                    "SELECT e.id, u.display_name, e.action, e.entity_type, e.entity_id,
+                        e.details, {}
+                 FROM audit_events e
+                 JOIN company_users u ON u.id = e.actor_user_id AND u.company_id = e.company_id
+                 WHERE e.company_id = ?
+                 ORDER BY e.created_at DESC
+                 LIMIT 100",
+                    select_timestamp(state.database_engine, "e.created_at")
+                )
+            )
+            .bind(company_id.to_string())
+            .fetch_all(&mut *transaction)
+            .await?;
+
+            rows.into_iter()
+                .map(
+                    |(id, actor_name, action, entity_type, entity_id, details, created_at)| {
+                        let details = String::from_utf8(details).map_err(|error| {
+                            tracing::error!(error = %error, "Audit detail was not valid UTF-8.");
+                            ApiError::Internal
+                        })?;
+                        Ok((
+                            id,
+                            actor_name,
+                            action,
+                            entity_type,
+                            entity_id,
+                            details,
+                            created_at,
+                        ))
+                    },
+                )
+                .collect::<Result<Vec<_>, ApiError>>()?
+        }
+    };
     transaction.commit().await?;
     let events = events
         .into_iter()
@@ -1250,7 +1302,7 @@ fn select_timestamp(engine: DatabaseEngine, column: &str) -> String {
 fn select_text(engine: DatabaseEngine, column: &str) -> String {
     match engine {
         DatabaseEngine::PostgreSql => format!("{column}::text"),
-        DatabaseEngine::MariaDb => format!("CAST({column} AS CHAR)"),
+        DatabaseEngine::MariaDb => format!("CAST({column} AS CHAR(255))"),
     }
 }
 
@@ -1438,7 +1490,7 @@ mod tests {
         );
         assert_eq!(
             select_text(DatabaseEngine::MariaDb, "password_hash"),
-            "CAST(password_hash AS CHAR)"
+            "CAST(password_hash AS CHAR(255))"
         );
     }
 }

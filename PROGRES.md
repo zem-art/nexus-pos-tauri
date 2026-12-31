@@ -179,10 +179,10 @@ migrasi pada database yang sudah berisi data.
   boolean MariaDB menjadi teks `true`/`false` sebelum decoding SQLx Any, karena
   driver Any tidak mendukung pembacaan native `TINYINT` MariaDB. Ditambahkan
   unit test untuk nilai boolean yang diterima/ditolak.
-- Kolom MariaDB bertipe `TEXT`/`LONGTEXT` yang dipakai sebagai string (hash
-  password dan detail audit) kini di-cast ke teks secara spesifik per driver
-  (`CAST(... AS CHAR)` di MariaDB, `::text` di PostgreSQL), menghindari hasil
-  MySQL `BLOB` yang tidak dapat didecode sebagai Rust `String`.
+- Kolom hash password MariaDB kini di-cast ke `CHAR(255)` (yang menjadi
+  `VARCHAR(255)`); PostgreSQL menggunakan `::text`. Detail audit `LONGTEXT`
+  MariaDB didecode sebagai bytes UTF-8, sedangkan PostgreSQL menggunakan teks.
+  Ini menghindari hasil MySQL `BLOB` yang tidak kompatibel dengan Rust `String`.
 - Pemeriksaan setelah penambahan launcher: parser PowerShell dan JSON
   `package.json` lulus, `pnpm.cmd build` lulus, 9 tes server Rust lulus, dan
   `git diff --check` bersih. Build frontend masih menampilkan peringatan
@@ -207,9 +207,10 @@ migrasi pada database yang sudah berisi data.
   serta `mysql.db`; setup membuat konfigurasi lokal, bootstrap Super Admin,
   dan menjalankan API/Tauri. Percobaan login mengungkap inkompatibilitas SQLx
   Any untuk `TINYINT` lalu `TEXT` MariaDB. Keduanya sudah diperbaiki; 11 unit
-  test, `cargo check`, format, dan `git diff --check` lulus. Login real MariaDB
-  harus dicoba ulang setelah menghentikan API lama dan memulai ulang
-  `pnpm run pos:dev`.
+  test, `cargo check`, format, dan `git diff --check` lulus. Probe baca SQLx
+  terhadap MariaDB lokal mengonfirmasi `VARCHAR(255)` hash dan `LONGTEXT`
+  bytes berhasil didecode; alur login HTTP real MariaDB masih harus dicoba
+  ulang setelah menghentikan API lama dan memulai ulang `pnpm run pos:dev`.
 - Parser PowerShell dan simulasi penangkapan stderr proses native lulus setelah
   penambahan diagnostik; migrasi serta alur API/UI end-to-end masih belum
   terverifikasi.
