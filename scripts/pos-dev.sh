@@ -62,10 +62,12 @@ initialize_local_mariadb() {
     cat > "$defaults_file" <<EOF
 [client]
 user=$admin_username
-password=$admin_password
 host=127.0.0.1
 port=3306
 EOF
+    if [[ -n "$admin_password" ]]; then
+        echo "password=$admin_password" >> "$defaults_file"
+    fi
     chmod 600 "$defaults_file"
 
     cat > "$sql_file" <<EOF
@@ -82,9 +84,13 @@ EOF
         exit 1
     fi
 
-    if ! "$mysql_client" --defaults-extra-file="$defaults_file" --protocol=tcp --host=127.0.0.1 \
-        < "$sql_file" 2>&1 | grep -v "^$"; then
-        echo "ERROR: Pembuatan database/user gagal" >&2
+    local sql_output
+    sql_output=$("$mysql_client" --defaults-extra-file="$defaults_file" --protocol=tcp --host=127.0.0.1 \
+        < "$sql_file" 2>&1)
+    local sql_exit=$?
+    if [[ $sql_exit -ne 0 ]]; then
+        echo "ERROR: Pembuatan database/user gagal:" >&2
+        echo "$sql_output" >&2
         exit 1
     fi
 
