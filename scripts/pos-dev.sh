@@ -54,7 +54,7 @@ initialize_local_mariadb() {
 
     if [[ -z "${MYSQL_ADMIN_PASSWORD+x}" ]]; then
         read -rsp "Password administrator MariaDB (Enter jika kosong): " admin_password
-        echo
+        echo >&2
     fi
 
     local db_username="nexus_test_$(openssl rand -hex 4)"
@@ -92,6 +92,7 @@ EOF
     if ! "$mysql_client" --defaults-extra-file="$defaults_file" --protocol=tcp --host=127.0.0.1 \
         --batch --skip-column-names --execute='SELECT 1' &>/dev/null; then
         echo "ERROR: Login ke MariaDB gagal. Periksa username/password" >&2
+        rm -rf "$temp_dir"
         exit 1
     fi
 
@@ -115,7 +116,10 @@ initialize_superadmin() {
     local db_password=$2
     local jwt_secret=$3
 
-    echo "DEBUG: db_username=$db_username db_password=${db_password:0:4}... jwt_secret=${jwt_secret:0:8}..." >&2
+    if [[ -z "$db_username" || -z "$db_password" || -z "$jwt_secret" ]]; then
+        echo "ERROR: Konfigurasi database lokal tidak lengkap." >&2
+        exit 1
+    fi
 
     local username="${NEXUS_ADMIN_USERNAME:-admin-utama}"
     local display_name="${NEXUS_ADMIN_DISPLAY_NAME:-Administrator}"
@@ -150,24 +154,12 @@ initialize_superadmin() {
     export NEXUS_SUPERADMIN_PASSWORD="$password"
     export NEXUS_ENV=development
     export NEXUS_DATABASE=mariadb
-    local db_url="mysql://$db_username:$db_password@localhost:3306/nexus_pos"
+    local db_url="mysql://$db_username:$db_password@127.0.0.1:3306/nexus_pos"
     export DATABASE_URL="$db_url"
     export MIGRATOR_DATABASE_URL="$db_url"
     export JWT_SECRET="$jwt_secret"
     export NEXUS_BIND="127.0.0.1:8080"
     export NEXUS_ALLOWED_ORIGINS="http://localhost:1420,tauri://localhost,http://tauri.localhost"
-
-    cat > "$ENV_FILE" <<EOF
-# Dibuat otomatis oleh pnpm pos:dev. Jangan gunakan untuk production.
-NEXUS_ENV=development
-NEXUS_DATABASE=mariadb
-DATABASE_URL=$db_url
-MIGRATOR_DATABASE_URL=$db_url
-JWT_SECRET=$jwt_secret
-NEXUS_BIND=127.0.0.1:8080
-NEXUS_ALLOWED_ORIGINS=http://localhost:1420,tauri://localhost,http://tauri.localhost
-EOF
-    chmod 600 "$ENV_FILE"
 
     if ! command -v cargo &>/dev/null; then
         echo "ERROR: cargo tidak ditemukan. Install Rust: curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh" >&2
@@ -181,6 +173,18 @@ EOF
         exit 1
     fi
     popd >/dev/null
+
+    cat > "$ENV_FILE" <<EOF
+# Dibuat otomatis oleh pnpm pos:dev. Jangan gunakan untuk production.
+NEXUS_ENV=development
+NEXUS_DATABASE=mariadb
+DATABASE_URL=$db_url
+MIGRATOR_DATABASE_URL=$db_url
+JWT_SECRET=$jwt_secret
+NEXUS_BIND=127.0.0.1:8080
+NEXUS_ALLOWED_ORIGINS=http://localhost:1420,tauri://localhost,http://tauri.localhost
+EOF
+    chmod 600 "$ENV_FILE"
 
     unset NEXUS_SUPERADMIN_USERNAME NEXUS_SUPERADMIN_NAME NEXUS_SUPERADMIN_PASSWORD
     echo "Bootstrap selesai untuk $username" >&2
@@ -203,9 +207,7 @@ test_api() {
 if [[ ! -f "$ENV_FILE" ]]; then
     echo "Menyiapkan MariaDB lokal. Database yang sudah ada tidak akan dihapus."
     config=$(initialize_local_mariadb)
-    echo "DEBUG main: config='$config'" >&2
     IFS='|' read -r db_user db_pass jwt_sec <<< "$config"
-    echo "DEBUG main: db_user='$db_user' db_pass='${db_pass:0:4}...' jwt_sec='${jwt_sec:0:8}...'" >&2
     initialize_superadmin "$db_user" "$db_pass" "$jwt_sec"
 else
     if ! grep -q "^NEXUS_DATABASE=mariadb$" "$ENV_FILE" || \
@@ -245,7 +247,7 @@ if ! test_api; then
             break
         fi
         sleep 1
-        ((attempt++))
+        attempt=$((attempt + 1))
     done
 
     if [[ $attempt -ge 180 ]]; then
