@@ -128,8 +128,9 @@ async fn company_login(
     .await?;
     let user = db_query_as!(
         state.database_engine,
-        (String, String, String, String, bool),
-        "SELECT id, username, display_name, password_hash, is_active
+        (String, String, String, String, String),
+        "SELECT id, username, display_name, password_hash,
+                CASE WHEN is_active THEN 'true' ELSE 'false' END
          FROM company_users WHERE company_id = ? AND username = ?",
     )
     .bind(&company.0)
@@ -138,7 +139,10 @@ async fn company_login(
     .await?
     .ok_or(ApiError::Unauthorized)?;
 
-    if company.4 != "active" || !user.4 || !verify_password(&request.password, &user.3)? {
+    if company.4 != "active"
+        || !parse_db_bool(&user.4)?
+        || !verify_password(&request.password, &user.3)?
+    {
         return Err(ApiError::Unauthorized);
     }
 
@@ -205,15 +209,16 @@ async fn superadmin_login(
     .await?;
     let user = db_query_as!(
         state.database_engine,
-        (String, String, String, String, bool),
-        "SELECT id, username, display_name, password_hash, is_active
+        (String, String, String, String, String),
+        "SELECT id, username, display_name, password_hash,
+                CASE WHEN is_active THEN 'true' ELSE 'false' END
          FROM super_admins WHERE username = ?",
     )
     .bind(&username)
     .fetch_optional(&mut *transaction)
     .await?
     .ok_or(ApiError::Unauthorized)?;
-    if !user.4 || !verify_password(&request.password, &user.3)? {
+    if !parse_db_bool(&user.4)? || !verify_password(&request.password, &user.3)? {
         return Err(ApiError::Unauthorized);
     }
     let user_id = parse_db_uuid(&user.0)?;
@@ -632,8 +637,9 @@ async fn list_company_users(
         authorize_user_management(&mut transaction, &claims, None, state.database_engine).await?;
     let users = db_query_as!(
         state.database_engine,
-        (String, String, String, String, bool),
-        "SELECT id, username, display_name, role, is_active
+        (String, String, String, String, String),
+        "SELECT id, username, display_name, role,
+                CASE WHEN is_active THEN 'true' ELSE 'false' END
          FROM company_users WHERE company_id = ? ORDER BY created_at, username",
     )
     .bind(company_id.to_string())
@@ -648,7 +654,7 @@ async fn list_company_users(
                 username,
                 display_name,
                 role: parse_role(&role)?,
-                is_active,
+                is_active: parse_db_bool(&is_active)?,
             })
         })
         .collect::<Result<Vec<_>, ApiError>>()
@@ -1008,14 +1014,15 @@ async fn authorize_superadmin(
     set_setting(transaction, database_engine, "app.is_super_admin", "true").await?;
     let active = db_query_scalar!(
         database_engine,
-        bool,
-        "SELECT is_active FROM super_admins WHERE id = ?"
+        String,
+        "SELECT CASE WHEN is_active THEN 'true' ELSE 'false' END
+         FROM super_admins WHERE id = ?"
     )
     .bind(claims.sub.to_string())
     .fetch_optional(&mut **transaction)
     .await?
     .ok_or(ApiError::Unauthorized)?;
-    if !active {
+    if !parse_db_bool(&active)? {
         return Err(ApiError::Unauthorized);
     }
     Ok(claims.sub)
@@ -1034,8 +1041,10 @@ async fn authorize_company(
     set_company_context(transaction, database_engine, company_id).await?;
     let current = db_query_as!(
         database_engine,
-        (String, bool, String),
-        "SELECT u.role, u.is_active, c.status
+        (String, String, String),
+        "SELECT u.role,
+                CASE WHEN u.is_active THEN 'true' ELSE 'false' END,
+                c.status
          FROM company_users u
          JOIN companies c ON c.id = u.company_id
          WHERE u.id = ? AND u.company_id = ?",
@@ -1046,7 +1055,7 @@ async fn authorize_company(
     .await?
     .ok_or(ApiError::Unauthorized)?;
     let role = parse_role(&current.0)?;
-    if !current.1 || current.2 != "active" || role != claims.role {
+    if !parse_db_bool(&current.1)? || current.2 != "active" || role != claims.role {
         return Err(ApiError::Unauthorized);
     }
     if let Some(required) = required_role {
@@ -1094,14 +1103,32 @@ async fn load_features(
 ) -> Result<BTreeMap<String, bool>, ApiError> {
     let rows = db_query_as!(
         transaction_engine(transaction),
-        (String, bool),
-        "SELECT feature_key, enabled FROM company_features
+        (String, String),
+        "SELECT feature_key,
+                CASE WHEN enabled THEN 'true' ELSE 'false' END
+         FROM company_features
          WHERE company_id = ? ORDER BY feature_key",
     )
     .bind(company_id.to_string())
     .fetch_all(&mut **transaction)
     .await?;
-    Ok(rows.into_iter().collect())
+    rows.into_iter()
+        .map(|(key, enabled)| Ok((key, parse_db_bool(&enabled)?)))
+        .collect()
+}
+
+fn parse_db_bool(value: &str) -> Result<bool, ApiError> {
+    match value {
+        "true" | "1" => Ok(true),
+        "false" | "0" => Ok(false),
+        _ => {
+            tracing::error!(
+                value,
+                "Database boolean value had an unexpected representation."
+            );
+            Err(ApiError::Internal)
+        }
+    }
 }
 
 async fn insert_audit_event(
@@ -1376,5 +1403,14 @@ mod tests {
             adapt_sql(DatabaseEngine::MariaDb, "SELECT ? WHERE id = ?"),
             "SELECT ? WHERE id = ?"
         );
+    }
+
+    #[test]
+    fn database_boolean_values_are_parsed_from_portable_text() {
+        assert!(parse_db_bool("true").unwrap());
+        assert!(parse_db_bool("1").unwrap());
+        assert!(!parse_db_bool("false").unwrap());
+        assert!(!parse_db_bool("0").unwrap());
+        assert!(parse_db_bool("yes").is_err());
     }
 }

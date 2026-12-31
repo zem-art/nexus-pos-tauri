@@ -47,7 +47,7 @@ membuktikan fitur bekerja end-to-end.
 | Fondasi | Akun company, penonaktifan akun dan audit dasar | Ada; Owner/Admin dapat mengelola akun sesuai role |
 | Fondasi | SQLite lokal dan login offline | Belum ada; tetap tahap 4 |
 | Fondasi | API Axum, skema PostgreSQL/MariaDB, migrasi identitas | Ada; dua set migrasi tersedia, koneksi/alur database end-to-end belum diuji |
-| Fondasi | Setup uji MariaDB satu perintah di Windows | Ada; `pnpm.cmd pos:dev` membuat konfigurasi, akun database terbatas, bootstrap Super Admin, dan menjalankan API/Tauri; belum diuji pada laptop pengguna |
+| Fondasi | Setup uji MariaDB satu perintah di Windows | Ada; `pnpm.cmd pos:dev` membuat konfigurasi, akun database terbatas, bootstrap Super Admin, dan menjalankan API/Tauri; setup pengguna masih terblokir oleh tabel sistem MariaDB `mysql.db` |
 | Fondasi | Tes otomatis dan audit aktivitas | 9 unit test Rust lulus; audit company dasar ada; belum ada tes database/UI end-to-end |
 | Produk | Kategori, produk, SKU/barcode, harga modal/jual, foto | Belum ada |
 | Produk | Varian, multi-satuan, harga grosir, ekspor/impor | Belum ada |
@@ -172,6 +172,9 @@ migrasi pada database yang sudah berisi data.
   lokal, lalu membuka API dan Tauri. Kredensial admin database tidak disimpan;
   konfigurasi MariaDB yang sudah ada digunakan ulang, sementara konfigurasi
   PostgreSQL/production ditolak tanpa ditimpa.
+- Jika koneksi MariaDB/setup gagal, launcher sekarang melakukan probe login
+  lebih dulu dan menampilkan pesan error dari client MySQL; secret yang mungkin
+  muncul pada error SQL disamarkan.
 - Pemeriksaan setelah penambahan launcher: parser PowerShell dan JSON
   `package.json` lulus, `pnpm.cmd build` lulus, 9 tes server Rust lulus, dan
   `git diff --check` bersih. Build frontend masih menampilkan peringatan
@@ -192,8 +195,15 @@ migrasi pada database yang sudah berisi data.
   checklist di `README.md` dengan akun uji khusus.
 - `pnpm tauri:dev` belum dijalankan. Build Rust Tauri berhasil, tetapi belum
   memverifikasi koneksi aplikasi ke server yang berjalan.
-- Script setup satu-perintah belum diuji terhadap service MariaDB pengguna
-  karena perlu kredensial administrator MariaDB dan pembuatan akun lokal.
+- Percobaan MariaDB pengguna: `mysql.global_priv` berhasil diperbaiki dan
+  diverifikasi `OK`; percobaan setup berikutnya maju sampai pemberian grant,
+  tetapi berhenti karena index tabel sistem `mysql.db` juga corrupt
+  (ERROR 1034). Ini masalah service/datadir, bukan Git Bash atau pnpm. README
+  memuat langkah backup dan perbaikan/verifikasi kedua tabel; integrasi aplikasi
+  dilanjutkan setelah keduanya berstatus `OK`.
+- Parser PowerShell dan simulasi penangkapan stderr proses native lulus setelah
+  penambahan diagnostik; migrasi serta alur API/UI end-to-end masih belum
+  terverifikasi.
 
 **Batas kerja saat ini:** berhenti setelah Tahap 1 sesuai permintaan. Jangan
 mulai Tahap 2 sebelum pengguna menjalankan server MariaDB uji lokal dan

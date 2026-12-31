@@ -54,6 +54,43 @@ Jangan gunakan script atau database lokal ini untuk production.
 Migrasi MariaDB khusus uji coba ada di `server\migrations\mariadb`; API
 memilihnya berdasarkan `NEXUS_DATABASE=mariadb`.
 
+### Troubleshooting MariaDB
+
+Jika setup menampilkan `ERROR 1034 ... Index for table 'global_priv' is
+corrupt` atau `Index for table 'db' is corrupt`, masalahnya ada pada tabel hak
+akses internal MariaDB, bukan Git Bash atau pnpm. Jangan hapus folder database
+atau tabel `mysql`. Untuk XAMPP:
+
+1. Hentikan MySQL di XAMPP Control Panel dan salin folder
+   `C:\xampp\mysql\data` ke lokasi backup terpisah. Setelah backup selesai,
+   nyalakan kembali MySQL.
+2. Dari Git Bash, perbaiki tabel sistem yang rusak. Karena pada beberapa kasus
+   lebih dari satu tabel hak akses dapat terdampak, jalankan keduanya:
+
+   ```bash
+   /c/xampp/mysql/bin/mysqlcheck.exe --host=127.0.0.1 --port=3306 --user=root --password --repair mysql global_priv
+   /c/xampp/mysql/bin/mysqlcheck.exe --host=127.0.0.1 --port=3306 --user=root --password --repair mysql db
+   ```
+
+   Masukkan password `root` saat diminta; jika akun memang tidak memakai
+   password, tekan Enter. Sesuaikan path bila XAMPP dipasang di lokasi lain.
+3. Pastikan kedua tabel berstatus `OK`:
+
+   ```bash
+   /c/xampp/mysql/bin/mysqlcheck.exe --host=127.0.0.1 --port=3306 --user=root --password --check --verbose mysql global_priv db
+   ```
+
+   Jika hasilnya `OK` dengan exit code `0`, jalankan ulang
+   `pnpm run pos:dev`. Script menggunakan `CREATE DATABASE IF NOT EXISTS`,
+   jadi database yang mungkin sudah dibuat oleh percobaan sebelumnya tidak
+   dihapus. Jika pembuatan akun sempat berhasil tetapi grant gagal, percobaan
+   berikutnya mungkin meninggalkan satu akun uji tanpa hak database; akun itu
+   tidak dipakai aplikasi.
+
+Jika `mysqlcheck` gagal, jangan lanjut mengubah tabel sistem secara manual.
+Pulihkan dari backup MariaDB atau periksa instalasi/datadir bersama log server
+terlebih dahulu.
+
 ## Jalur PostgreSQL untuk production
 
 Gunakan role migrasi terpisah dari role aplikasi. Jalankan sebagai administrator

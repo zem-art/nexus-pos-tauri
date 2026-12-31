@@ -111,10 +111,38 @@ GRANT ALL PRIVILEGES ON nexus_pos.* TO '$databaseUsername'@'127.0.0.1';
         [System.IO.File]::WriteAllText($defaultsFile, $defaultsContent, [System.Text.Encoding]::ASCII)
         [System.IO.File]::WriteAllText($sqlFile, $sqlContent, [System.Text.Encoding]::ASCII)
 
-        Get-Content -LiteralPath $sqlFile -Raw |
-            & $mysqlClient "--defaults-extra-file=$defaultsFile" --protocol=tcp --host=127.0.0.1
-        if ($LASTEXITCODE -ne 0) {
-            throw 'Pembuatan database/akun uji gagal. Periksa username dan password administrator MariaDB.'
+        $previousErrorActionPreference = $ErrorActionPreference
+        try {
+            $ErrorActionPreference = 'Continue'
+            $connectionOutput = & $mysqlClient "--defaults-extra-file=$defaultsFile" `
+                --protocol=tcp --host=127.0.0.1 --batch --skip-column-names --execute 'SELECT 1' 2>&1
+            $connectionExitCode = $LASTEXITCODE
+        }
+        finally {
+            $ErrorActionPreference = $previousErrorActionPreference
+        }
+        if ($connectionExitCode -ne 0) {
+            $connectionError = (@($connectionOutput) | ForEach-Object { "$_" }) -join ' '
+            throw "Login ke MariaDB gagal (mysql exit $connectionExitCode): $connectionError"
+        }
+
+        $previousErrorActionPreference = $ErrorActionPreference
+        try {
+            $ErrorActionPreference = 'Continue'
+            $setupOutput = Get-Content -LiteralPath $sqlFile -Raw |
+                & $mysqlClient "--defaults-extra-file=$defaultsFile" --protocol=tcp --host=127.0.0.1 2>&1
+            $setupExitCode = $LASTEXITCODE
+        }
+        finally {
+            $ErrorActionPreference = $previousErrorActionPreference
+        }
+        if ($setupExitCode -ne 0) {
+            $setupError = (@($setupOutput) | ForEach-Object { "$_" }) -join ' '
+            $setupError = $setupError.Replace($databasePassword, '[redacted]')
+            if ($adminPassword.Length -gt 0) {
+                $setupError = $setupError.Replace($adminPassword, '[redacted]')
+            }
+            throw "Pembuatan database/akun uji gagal (mysql exit $setupExitCode): $setupError"
         }
 
         return [pscustomobject]@{
