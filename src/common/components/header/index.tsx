@@ -1,51 +1,27 @@
 import { useDateTime } from '../../hooks/useDateTime';
-import { module_not_release, name_apps } from '../../const';
+import { name_apps } from '../../const';
 import { useThemeStore } from '../../../store/themeStore';
 import { IconRenderer } from '../icons/IconRenderer';
+import { useNavigate } from 'react-router-dom';
+import { useAuthStore } from '../../../store/useAuthStore';
 
 export default function Header() {
+  const navigate = useNavigate()
   const { formattedTime } = useDateTime();
   const { isDark, toggleTheme } = useThemeStore();
+  const session = useAuthStore((state) => state.session);
 
   const handleProfile = () => {
-    alert(module_not_release)
+    void navigate('/settings')
   }
 
   return (
     <>
-      {/* Header Kasir */}
-      {/* <div className="w-full max-w-[95%] flex flex-col md:flex-row justify-between items-center mb-10 z-10 gap-6">
-        <div>
-          <h1 className="text-3xl font-black text-white tracking-tighter uppercase">
-            {name_apps} <span className="text-blue-500">POS</span>
-          </h1>
-          <p className="text-slate-500 text-xs font-bold tracking-[0.2em]">STATION: KASIR-01</p>
-        </div>
-
-        <div className="flex items-center gap-6">
-          <div className="text-right border-r border-slate-700 pr-6">
-            <p className="text-[10px] text-slate-500 uppercase font-black tracking-widest">Waktu Shift</p>
-            <p className="text-white font-mono">08:45:12</p>
-          </div>
-          <div className="bg-slate-800/80 p-3 pr-6 rounded-2xl border border-slate-700 flex items-center gap-4">
-            <div className="w-10 h-10 bg-gradient-to-tr from-blue-600 to-blue-400 rounded-xl flex items-center justify-center text-white shadow-lg">
-              <HiOutlineUserGroup size={20} />
-            </div>
-            <div>
-              <p className="text-[10px] text-slate-500 uppercase font-bold">Operator</p>
-              <p className="text-white text-sm font-bold">Budi Santoso</p>
-            </div>
-          </div>
-        </div>
-      </div> */}
-
-      {/* Header Kasir */}
       <div className="w-full max-w-[95%] flex flex-col md:flex-row justify-between items-center mb-10 z-10 gap-6">
         <div>
           <h1 className={`text-3xl font-black tracking-tighter uppercase ${isDark ? 'text-white' : 'text-slate-800'}`}>
             {name_apps} <span className="text-blue-500">POS</span>
           </h1>
-          <p className="text-slate-500 text-xs font-bold tracking-[0.2em]">STATION: KASIR-01</p>
         </div>
 
         {/* Action Area */}
@@ -97,13 +73,13 @@ export default function Header() {
       text-[9px] uppercase font-black tracking-widest transition-colors
       ${isDark ? 'text-slate-400' : 'text-slate-500'}
     `}>
-                  Cashier
+                  {session?.role.replace('_', ' ') ?? '—'}
                 </p>
                 <p className={`
       text-sm font-bold transition-colors group-hover:text-blue-500
       ${isDark ? 'text-white' : 'text-slate-800'}
     `}>
-                  Budi Santoso
+                  {session?.displayName ?? '—'}
                 </p>
               </div>
             </button>

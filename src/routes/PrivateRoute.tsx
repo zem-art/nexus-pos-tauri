@@ -1,10 +1,12 @@
 import { Navigate, Outlet } from 'react-router-dom';
-import { useAuthStore } from '../store/useAuthStore';
+import { type CompanyRole, useAuthStore } from '../store/useAuthStore';
 
-export const PrivateRoute = () => {
-    // Logic: Cek apakah petugas sudah login (misal dari LocalStorage atau Zustand)
-    // const isAuthenticated = localStorage.getItem('isLoggedIn') === 'true';
-    const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+export const PrivateRoute = ({ roles }: { roles?: CompanyRole[] }) => {
+    const session = useAuthStore((state) => state.session);
 
-    return isAuthenticated ? <Outlet /> : <Navigate to="/login" />;
+    if (!session) return <Navigate to="/login" replace />;
+    if (roles && !roles.includes(session.role)) {
+        return <Navigate to={session.role === 'super_admin' ? '/super-admin' : '/'} replace />;
+    }
+    return <Outlet />;
 };

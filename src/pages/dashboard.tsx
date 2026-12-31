@@ -1,79 +1,93 @@
-import Logout from '../common/components/button/logout';
-import Header from '../common/components/header';
-import { useThemeStore } from '../store/themeStore';
+import { useNavigate } from 'react-router-dom';
+import { Button } from '../common/components/button/Button';
 import { IconRenderer } from '../common/components/icons/IconRenderer';
-import { menus_cashier } from '../common/const';
+import AppLayout from '../layouts/AppLayout';
+import { useAuthStore } from '../store/useAuthStore';
+
+const roleLabels = {
+    owner: 'Owner',
+    admin: 'Admin / Manajer',
+    cashier: 'Kasir',
+    warehouse: 'Gudang',
+    super_admin: 'Super Admin',
+} as const;
+
+const businessLabels: Record<string, string> = {
+    retail: 'Retail umum',
+    fashion: 'Fashion',
+    food_beverage: 'F&B',
+    electronics: 'Elektronik dan HP',
+    building_automotive: 'Bangunan, sparepart, dan bengkel',
+    pharmacy: 'Apotek / toko obat',
+    services: 'Jasa',
+    other: 'Lainnya',
+};
 
 export default function Dashboard() {
-  const { isDark } = useThemeStore();
+    const navigate = useNavigate();
+    const session = useAuthStore((state) => state.session);
+    if (!session) return null;
 
-  return (
-    <>
-      <div className={`
-          min-h-screen w-full transition-colors duration-500 flex flex-col items-center p-6 md:p-10 font-sans overflow-x-hidden relative
-          ${isDark ? 'bg-[#0f172a]' : 'bg-slate-50'}
-        `}>
-        <Header />
+    const activeFeatures = Object.values(session.features).filter(Boolean).length;
+    const isSuperAdmin = session.role === 'super_admin';
 
-        {/* Grid Menu */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-5 w-full max-w-[95%] z-10">
-          {menus_cashier.map((menu: any) => (
-            <button
-              key={menu.id}
-              className={`
-              ${menu.color} group relative overflow-hidden cursor-pointer rounded-[2rem] p-6 
-              transition-all duration-300 hover:-translate-y-2 hover:brightness-110 active:scale-95 
-              flex flex-col items-center justify-center min-h-[220px]
-              shadow-xl ${isDark ? 'shadow-black/20' : 'shadow-slate-300'}
-            `}
-            >
-              {/* Glossy & Pattern Overlay */}
-              <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent opacity-30"></div>
-              <div className="absolute -right-4 -top-4 w-24 h-24 bg-white/5 rounded-full group-hover:scale-150 transition-transform duration-700"></div>
+    const infoItems = [
+        ['Peran', roleLabels[session.role]],
+        ['Company', session.company?.name ?? 'Pengelola aplikasi'],
+        ['Jenis Usaha', session.company ? businessLabels[session.company.businessType] ?? session.company.businessType : 'Lintas company'],
+        ['Kode Company', session.company?.code ?? '—'],
+        ['Fitur Aktif', isSuperAdmin ? '—' : `${activeFeatures} fitur`],
+        ['Masa Sesi', new Date(session.expiresAt * 1000).toLocaleTimeString('id-ID')],
+    ];
 
-              {/* Icon Container */}
-              <div className="mb-5 p-4 bg-black/20 rounded-2xl group-hover:bg-white group-hover:text-slate-900 transition-all duration-300 text-5xl text-white">
-                {/* {menu.icon} */}
-                <IconRenderer
-                  lib='hi'
-                  name={menu?.icon}
-                  size={35}
-                />
-              </div>
+    return (
+        <AppLayout
+            title="Beranda"
+            subtitle={isSuperAdmin ? 'Ringkasan pengelola aplikasi' : 'Ringkasan akun dan status sesi'}
+        >
+            <div className="space-y-6">
+                <section className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 dark:border-slate-800 dark:bg-slate-900">
+                    <div className="flex flex-wrap items-start justify-between gap-4">
+                        <div>
+                            <span className="inline-flex items-center rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
+                                {roleLabels[session.role]}
+                            </span>
+                            <h2 className="mt-3 text-2xl font-extrabold text-slate-900 dark:text-white">
+                                Halo, {session.displayName}
+                            </h2>
+                            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                                {isSuperAdmin
+                                    ? 'Kelola pendaftaran dan status aktif company dari menu Kelola Company.'
+                                    : 'Sesi Anda aktif dan terverifikasi oleh server.'}
+                            </p>
+                        </div>
 
-              <div className="text-center z-10">
-                <h3 className="text-lg font-black tracking-wide text-white mb-1 uppercase italic">
-                  {menu.title}
-                </h3>
-                <p className="text-[11px] text-white/70 font-bold uppercase tracking-tighter">
-                  {menu.desc}
+                        <Button
+                            onClick={() => void navigate(isSuperAdmin ? '/super-admin' : '/settings')}
+                            icon={<IconRenderer lib="hi" name={isSuperAdmin ? 'HiOutlineOfficeBuilding' : 'HiOutlineCog'} size={17} />}
+                        >
+                            {isSuperAdmin ? 'Kelola Company' : 'Buka Pengaturan'}
+                        </Button>
+                    </div>
+
+                    <dl className="mt-6 grid grid-cols-1 gap-3 border-t border-slate-100 pt-6 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 dark:border-slate-800">
+                        {infoItems.map(([label, value]) => (
+                            <div key={label} className="rounded-xl bg-slate-50 p-4 dark:bg-slate-800/50">
+                                <dt className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                                    {label}
+                                </dt>
+                                <dd className="mt-1 truncate text-sm font-bold text-slate-900 dark:text-white">
+                                    {value}
+                                </dd>
+                            </div>
+                        ))}
+                    </dl>
+                </section>
+
+                <p className="text-center text-xs text-slate-500 dark:text-slate-400">
+                    Modul transaksi kasir dan inventori belum tersedia pada versi ini.
                 </p>
-              </div>
-            </button>
-          ))}
-        </div>
-
-        <Logout />
-
-        {/* Background Decor: Kita sesuaikan warnanya agar masuk di kedua tema */}
-        <div className={`
-        absolute top-0 left-1/2 -translate-x-1/2 w-full h-[600px] blur-[120px] -z-0 pointer-events-none transition-opacity duration-1000
-        ${isDark ? 'bg-blue-600/5 opacity-100' : 'bg-blue-400/10 opacity-50'}
-      `}></div>
-      </div>
-    </>
-  );
+            </div>
+        </AppLayout>
+    );
 }
-
-
-// const menus = [
-//   { id: 'pos', title: 'PENJUALAN', desc: 'Scan & Transaksi Baru', icon: <HiOutlineShoppingCart />, color: 'bg-blue-600' },
-//   { id: 'pembelian', title: 'PEMBELIAN', desc: 'Input Barang Masuk', icon: <HiOutlineDownload />, color: 'bg-emerald-600' },
-//   { id: 'stok', title: 'CEK STOK', desc: 'Lihat Sisa Inventaris', icon: <HiOutlineArchive />, color: 'bg-purple-600' },
-//   { id: 'member', title: 'MEMBER', desc: 'Data & Poin Pelanggan', icon: <HiOutlineUserGroup />, color: 'bg-pink-600' },
-//   { id: 'produk', title: 'KATALOG', desc: 'Daftar Harga Produk', icon: <HiOutlineCollection />, color: 'bg-orange-500' },
-//   { id: 'topup', title: 'TOP UP', desc: 'E-Wallet & Saldo', icon: <HiOutlineLightningBolt />, color: 'bg-amber-500' },
-//   { id: 'riwayat', title: 'RIWAYAT', desc: 'Cetak Ulang & Retur', icon: <HiOutlineClipboardList />, color: 'bg-slate-600' },
-//   { id: 'shift', title: 'SHIFT', desc: 'Buka / Tutup Kasir', icon: <HiOutlineKey />, color: 'bg-rose-600' },
-//   { id: 'setting', title: 'SETTING', desc: 'Printer & Perangkat', icon: <HiOutlineCog />, color: 'bg-slate-800' },
-// ];
