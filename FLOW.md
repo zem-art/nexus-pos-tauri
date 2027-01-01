@@ -1,4 +1,4 @@
-# Alur Nexus POS
+# Alur Koneko POS
 
 Dokumen ini memisahkan **alur yang sudah berjalan sekarang** dari **alur target
 yang masih direncanakan**. Diagram Mermaid dapat disalin ke editor Markdown
@@ -12,7 +12,7 @@ yang mendukung Mermaid.
 flowchart TD
     A[Pengguna menjalankan pnpm run pos:dev] --> B{Konfigurasi lokal tersedia?}
     B -- Belum --> C[Script meminta akses admin MariaDB]
-    C --> D[Pastikan database nexus_pos dan buat akun DB uji terbatas]
+    C --> D[Pastikan database koneko_pos dan buat akun DB uji terbatas]
     D --> E[Buat server/.env berisi secret lokal]
     E --> F[Bootstrap akun Super Admin]
     B -- Sudah --> G[Gunakan konfigurasi MariaDB yang ada]
@@ -21,7 +21,7 @@ flowchart TD
     H --> I[Buka aplikasi desktop Tauri]
     I --> J[Frontend React berkomunikasi melalui command Rust]
     J --> K[API lokal 127.0.0.1:8080]
-    K --> L[(Database MariaDB nexus_pos)]
+    K --> L[(Database MariaDB koneko_pos)]
 ```
 
 Pada pemakaian berikutnya, script menggunakan `server/.env` yang sudah ada.

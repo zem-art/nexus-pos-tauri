@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "NexusPOS",
+  "productName": "KonekoPOS",
   "version": "0.1.0",
-  "identifier": "com.zaid.nexus-pos-tauri",
+  "identifier": "com.zaid.koneko-pos-tauri",
   "build": {
     "beforeDevCommand": "pnpm dev",
     "devUrl": "http://localhost:1420",
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "NEXUS POS - Terminal Kasir",
+        "title": "KONEKO POS - Terminal Kasir",
         "width": 1366,
         "height": 768,
         "resizable": true,

@@ -17,7 +17,7 @@ pub enum DatabaseEngine {
 
 impl DatabaseEngine {
     pub fn from_env() -> Result<Self, Box<dyn std::error::Error>> {
-        match env::var("NEXUS_DATABASE")
+        match env::var("KONEKO_DATABASE")
             .unwrap_or_else(|_| "postgres".to_owned())
             .trim()
             .to_ascii_lowercase()
@@ -25,7 +25,7 @@ impl DatabaseEngine {
         {
             "postgres" | "postgresql" => Ok(Self::PostgreSql),
             "mariadb" | "mysql" => Ok(Self::MariaDb),
-            _ => Err("NEXUS_DATABASE harus postgres atau mariadb.".into()),
+            _ => Err("KONEKO_DATABASE harus postgres atau mariadb.".into()),
         }
     }
 
@@ -116,19 +116,19 @@ mod tests {
     #[test]
     fn database_engine_accepts_only_matching_connection_urls() {
         assert!(DatabaseEngine::MariaDb
-            .validate_url("mysql://test-user:test-password@127.0.0.1/nexus_pos")
+            .validate_url("mysql://test-user:test-password@127.0.0.1/koneko_pos")
             .is_ok());
         assert!(DatabaseEngine::MariaDb
-            .validate_url("postgres://test-user:test-password@127.0.0.1/nexus_pos")
+            .validate_url("postgres://test-user:test-password@127.0.0.1/koneko_pos")
             .is_err());
         assert!(DatabaseEngine::MariaDb
-            .validate_url("mysql://test-user:test-password@db.example/nexus_pos")
+            .validate_url("mysql://test-user:test-password@db.example/koneko_pos")
             .is_err());
         assert!(DatabaseEngine::PostgreSql
-            .validate_url("postgres://test-user:test-password@db.example/nexus_pos")
+            .validate_url("postgres://test-user:test-password@db.example/koneko_pos")
             .is_ok());
         assert!(DatabaseEngine::PostgreSql
-            .validate_url("mysql://test-user:test-password@127.0.0.1/nexus_pos")
+            .validate_url("mysql://test-user:test-password@127.0.0.1/koneko_pos")
             .is_err());
         assert!(DatabaseEngine::MariaDb
             .validate_environment("development")

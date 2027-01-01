@@ -1,4 +1,4 @@
-# Progres Nexus POS
+# Progres Koneko POS
 
 Dokumen ini menjadi daftar status fitur dan diperbarui setiap tahap selesai.
 
@@ -121,11 +121,11 @@ backup, dan deployment production tetap perlu ditentukan sebelum peluncuran.
 
 **Perubahan untuk pengujian lokal:** pengguna meminta MariaDB/MySQL karena
 PostgreSQL belum tersedia di laptop. MariaDB didukung sementara sebagai mode
-development (`NEXUS_DATABASE=mariadb`) dengan skema dan migrasi terpisah.
-Server menolak mode MariaDB jika `NEXUS_ENV=production`; mode ini tidak
+development (`KONEKO_DATABASE=mariadb`) dengan skema dan migrasi terpisah.
+Server menolak mode MariaDB jika `KONEKO_ENV=production`; mode ini tidak
 memiliki PostgreSQL RLS, URL database-nya dibatasi ke localhost, dan API hanya
 boleh bind ke loopback. Ini bukan rekomendasi deployment. Saat beralih ke
-PostgreSQL, set `NEXUS_DATABASE=postgres`, gunakan URL PostgreSQL, dan jalankan
+PostgreSQL, set `KONEKO_DATABASE=postgres`, gunakan URL PostgreSQL, dan jalankan
 migrasi PostgreSQL. Migrasi `0002` mengonversi kolom UUID/JSON ke representasi
 teks tanpa menghapus nilai agar query kompatibel; backup tetap wajib sebelum
 migrasi pada database yang sudah berisi data.
@@ -160,7 +160,7 @@ migrasi pada database yang sudah berisi data.
   per jenis dan tetap bisa diubah Owner. Perubahan jenis tidak menghapus atau
   mengubah pilihan fitur yang sudah tersimpan.
 - Backend sekarang dapat memilih driver PostgreSQL atau MariaDB melalui
-  `NEXUS_DATABASE`; MariaDB dibatasi hanya untuk development/uji coba. Migrasi
+  `KONEKO_DATABASE`; MariaDB dibatasi hanya untuk development/uji coba. Migrasi
   MariaDB terpisah ada di `server/migrations/mariadb`, sedangkan skema
   PostgreSQL/RLS tetap dipertahankan untuk production.
 - Form login diperjelas: input terang berwarna putih dengan teks gelap dan
@@ -168,7 +168,7 @@ migrasi pada database yang sudah berisi data.
   hitam pekat.
 - Ditambahkan `pnpm.cmd pos:dev` untuk setup uji lokal Windows: meminta
   kredensial admin MariaDB dan Super Admin, membuat database hanya jika belum
-  ada, memberi akun aplikasi akses hanya ke `nexus_pos`, menghasilkan secret
+  ada, memberi akun aplikasi akses hanya ke `koneko_pos`, menghasilkan secret
   lokal, lalu membuka API dan Tauri. Kredensial admin database tidak disimpan;
   konfigurasi MariaDB yang sudah ada digunakan ulang, sementara konfigurasi
   PostgreSQL/production ditolak tanpa ditimpa.

@@ -70,10 +70,10 @@ function Initialize-LocalMariaDb {
         throw 'Password administrator tidak boleh berisi baris baru.'
     }
 
-    $databaseUsername = 'nexus_test_' + [Guid]::NewGuid().ToString('N').Substring(0, 8)
+    $databaseUsername = 'koneko_test_' + [Guid]::NewGuid().ToString('N').Substring(0, 8)
     $databasePassword = New-RandomToken 32
     $jwtSecret = New-RandomToken 48
-    $temporaryDirectory = Join-Path $env:TEMP ('nexus-pos-setup-' + [Guid]::NewGuid().ToString('N'))
+    $temporaryDirectory = Join-Path $env:TEMP ('koneko-pos-setup-' + [Guid]::NewGuid().ToString('N'))
 
     try {
         New-Item -ItemType Directory -Path $temporaryDirectory | Out-Null
@@ -104,9 +104,9 @@ host=127.0.0.1
 port=3306
 "@
         $sqlContent = @"
-CREATE DATABASE IF NOT EXISTS nexus_pos CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE IF NOT EXISTS koneko_pos CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE USER '$databaseUsername'@'127.0.0.1' IDENTIFIED BY '$databasePassword';
-GRANT ALL PRIVILEGES ON nexus_pos.* TO '$databaseUsername'@'127.0.0.1';
+GRANT ALL PRIVILEGES ON koneko_pos.* TO '$databaseUsername'@'127.0.0.1';
 "@
         [System.IO.File]::WriteAllText($defaultsFile, $defaultsContent, [System.Text.Encoding]::ASCII)
         [System.IO.File]::WriteAllText($sqlFile, $sqlContent, [System.Text.Encoding]::ASCII)
@@ -181,17 +181,17 @@ function Initialize-SuperAdmin {
         }
     } while ($password.Length -lt 12)
 
-    $env:NEXUS_SUPERADMIN_USERNAME = $username
-    $env:NEXUS_SUPERADMIN_NAME = $displayName
-    $env:NEXUS_SUPERADMIN_PASSWORD = $password
-    $env:NEXUS_ENV = 'development'
-    $env:NEXUS_DATABASE = 'mariadb'
-    $databaseUrl = "mysql://$($Configuration.DatabaseUsername):$($Configuration.DatabasePassword)@127.0.0.1:3306/nexus_pos"
+    $env:KONEKO_SUPERADMIN_USERNAME = $username
+    $env:KONEKO_SUPERADMIN_NAME = $displayName
+    $env:KONEKO_SUPERADMIN_PASSWORD = $password
+    $env:KONEKO_ENV = 'development'
+    $env:KONEKO_DATABASE = 'mariadb'
+    $databaseUrl = "mysql://$($Configuration.DatabaseUsername):$($Configuration.DatabasePassword)@127.0.0.1:3306/koneko_pos"
     $env:DATABASE_URL = $databaseUrl
     $env:MIGRATOR_DATABASE_URL = $databaseUrl
     $env:JWT_SECRET = $Configuration.JwtSecret
-    $env:NEXUS_BIND = '127.0.0.1:8080'
-    $env:NEXUS_ALLOWED_ORIGINS = 'http://localhost:1420,tauri://localhost,http://tauri.localhost'
+    $env:KONEKO_BIND = '127.0.0.1:8080'
+    $env:KONEKO_ALLOWED_ORIGINS = 'http://localhost:1420,tauri://localhost,http://tauri.localhost'
     Push-Location $serverDirectory
     try {
         & cargo run --bin bootstrap_superadmin
@@ -201,13 +201,13 @@ function Initialize-SuperAdmin {
 
         $environmentContent = @(
             '# Dibuat otomatis oleh pnpm.cmd pos:dev. Jangan gunakan untuk production.'
-            'NEXUS_ENV=development'
-            'NEXUS_DATABASE=mariadb'
+            'KONEKO_ENV=development'
+            'KONEKO_DATABASE=mariadb'
             "DATABASE_URL=$databaseUrl"
             "MIGRATOR_DATABASE_URL=$databaseUrl"
             "JWT_SECRET=$($Configuration.JwtSecret)"
-            'NEXUS_BIND=127.0.0.1:8080'
-            'NEXUS_ALLOWED_ORIGINS=http://localhost:1420,tauri://localhost,http://tauri.localhost'
+            'KONEKO_BIND=127.0.0.1:8080'
+            'KONEKO_ALLOWED_ORIGINS=http://localhost:1420,tauri://localhost,http://tauri.localhost'
         ) -join "`r`n"
         [System.IO.File]::WriteAllText(
             $environmentFile,
@@ -217,9 +217,9 @@ function Initialize-SuperAdmin {
     }
     finally {
         Pop-Location
-        Remove-Item Env:NEXUS_SUPERADMIN_USERNAME -ErrorAction SilentlyContinue
-        Remove-Item Env:NEXUS_SUPERADMIN_NAME -ErrorAction SilentlyContinue
-        Remove-Item Env:NEXUS_SUPERADMIN_PASSWORD -ErrorAction SilentlyContinue
+        Remove-Item Env:KONEKO_SUPERADMIN_USERNAME -ErrorAction SilentlyContinue
+        Remove-Item Env:KONEKO_SUPERADMIN_NAME -ErrorAction SilentlyContinue
+        Remove-Item Env:KONEKO_SUPERADMIN_PASSWORD -ErrorAction SilentlyContinue
         $password = $null
         $securePassword.Dispose()
     }
@@ -258,12 +258,12 @@ if (-not (Test-Path -LiteralPath $environmentFile)) {
 }
 else {
     $databaseSetting = Get-Content -LiteralPath $environmentFile |
-        Where-Object { $_ -match '^NEXUS_DATABASE=' } |
+        Where-Object { $_ -match '^KONEKO_DATABASE=' } |
         Select-Object -First 1
     $environmentSetting = Get-Content -LiteralPath $environmentFile |
-        Where-Object { $_ -match '^NEXUS_ENV=' } |
+        Where-Object { $_ -match '^KONEKO_ENV=' } |
         Select-Object -First 1
-    if ($databaseSetting -ne 'NEXUS_DATABASE=mariadb' -or $environmentSetting -ne 'NEXUS_ENV=development') {
+    if ($databaseSetting -ne 'KONEKO_DATABASE=mariadb' -or $environmentSetting -ne 'KONEKO_ENV=development') {
         throw 'server\.env bukan konfigurasi uji MariaDB development. Script ini tidak akan mengubah konfigurasi tersebut.'
     }
 
@@ -289,7 +289,7 @@ if (-not (Test-LocalApi)) {
     $powershellPath = Join-Path $PSHOME 'powershell.exe'
     Start-Process -FilePath $powershellPath `
         -WorkingDirectory $serverDirectory `
-        -ArgumentList @('-NoProfile', '-NoExit', '-Command', 'cargo run --bin nexus-pos-server') |
+        -ArgumentList @('-NoProfile', '-NoExit', '-Command', 'cargo run --bin koneko-pos-server') |
         Out-Null
 
     Write-Host 'Menunggu API siap; build Rust pertama mungkin memerlukan beberapa menit.' -ForegroundColor Cyan
@@ -313,7 +313,7 @@ if (-not (Test-LocalApi)) {
     }
 }
 
-$env:NEXUS_API_URL = $apiUrl
+$env:KONEKO_API_URL = $apiUrl
 $pnpm = Get-Command pnpm.cmd -ErrorAction SilentlyContinue | Select-Object -First 1
 if (-not $pnpm) {
     throw 'pnpm.cmd tidak ditemukan di PATH.'
@@ -327,7 +327,7 @@ try {
             throw 'Instalasi dependency frontend gagal.'
         }
     }
-    Write-Host 'API lokal aktif. Membuka Nexus POS; tutup jendela API setelah selesai menguji.' -ForegroundColor Green
+    Write-Host 'API lokal aktif. Membuka Koneko POS; tutup jendela API setelah selesai menguji.' -ForegroundColor Green
     & $pnpm.Source tauri:dev
     if ($LASTEXITCODE -ne 0) {
         throw 'Aplikasi Tauri gagal dijalankan.'

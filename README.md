@@ -1,4 +1,4 @@
-# Nexus POS
+# Koneko POS
 
 Desktop POS berbasis Tauri 2, React, TypeScript, dan Rust. Tahap 1 menyediakan
 login online multi-company, role, pengelolaan company oleh Super Admin, jenis
@@ -33,7 +33,7 @@ pnpm.cmd pos:dev
 
 Pada penggunaan pertama, script akan meminta kredensial administrator MariaDB
 dan kredensial Super Admin yang ingin dibuat. Script membuat database
-`nexus_pos` hanya jika belum ada, membuat akun database khusus uji dengan hak
+`koneko_pos` hanya jika belum ada, membuat akun database khusus uji dengan hak
 hanya pada database tersebut, membuat `server\.env` dengan secret acak, lalu
 menjalankan API dan aplikasi desktop. Password administrator database hanya
 dipakai sementara dan tidak disimpan. Database yang sudah ada tidak dihapus.
@@ -48,11 +48,11 @@ development, script berhenti tanpa mengubahnya.
 
 Data MariaDB uji coba tidak otomatis dipindahkan ke PostgreSQL. Saat beralih
 untuk production, gunakan database PostgreSQL tersendiri dan ubah
-`NEXUS_DATABASE`, `DATABASE_URL`, serta `MIGRATOR_DATABASE_URL` secara sengaja.
+`KONEKO_DATABASE`, `DATABASE_URL`, serta `MIGRATOR_DATABASE_URL` secara sengaja.
 Jangan gunakan script atau database lokal ini untuk production.
 
 Migrasi MariaDB khusus uji coba ada di `server\migrations\mariadb`; API
-memilihnya berdasarkan `NEXUS_DATABASE=mariadb`.
+memilihnya berdasarkan `KONEKO_DATABASE=mariadb`.
 
 ### Troubleshooting MariaDB
 
@@ -104,23 +104,23 @@ PostgreSQL, ganti password contoh, dan jangan simpan password sungguhan di
 repository:
 
 ```sql
-CREATE ROLE nexus_migrator LOGIN PASSWORD 'ganti-password-migrator'
+CREATE ROLE koneko_migrator LOGIN PASSWORD 'ganti-password-migrator'
     NOSUPERUSER NOBYPASSRLS;
-CREATE ROLE nexus_app LOGIN PASSWORD 'ganti-password-aplikasi'
+CREATE ROLE koneko_app LOGIN PASSWORD 'ganti-password-aplikasi'
     NOSUPERUSER NOBYPASSRLS;
-CREATE DATABASE nexus_pos OWNER nexus_migrator;
-\connect nexus_pos
-ALTER SCHEMA public OWNER TO nexus_migrator;
-GRANT CONNECT ON DATABASE nexus_pos TO nexus_app;
-GRANT USAGE ON SCHEMA public TO nexus_app;
-ALTER DEFAULT PRIVILEGES FOR ROLE nexus_migrator IN SCHEMA public
-    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO nexus_app;
-ALTER DEFAULT PRIVILEGES FOR ROLE nexus_migrator IN SCHEMA public
-    GRANT USAGE, SELECT ON SEQUENCES TO nexus_app;
+CREATE DATABASE koneko_pos OWNER koneko_migrator;
+\connect koneko_pos
+ALTER SCHEMA public OWNER TO koneko_migrator;
+GRANT CONNECT ON DATABASE koneko_pos TO koneko_app;
+GRANT USAGE ON SCHEMA public TO koneko_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE koneko_migrator IN SCHEMA public
+    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO koneko_app;
+ALTER DEFAULT PRIVILEGES FOR ROLE koneko_migrator IN SCHEMA public
+    GRANT USAGE, SELECT ON SEQUENCES TO koneko_app;
 ```
 
 Salin `server/.env.example` ke `server/.env`, pertahankan
-`NEXUS_DATABASE=postgres`, lalu isi URL `DATABASE_URL` dengan role aplikasi dan
+`KONEKO_DATABASE=postgres`, lalu isi URL `DATABASE_URL` dengan role aplikasi dan
 `MIGRATOR_DATABASE_URL` dengan role
 migrasi. Jangan gunakan role PostgreSQL superuser sebagai `DATABASE_URL`;
 server menolak role superuser/`BYPASSRLS` di production. Migrasi berjalan saat
@@ -136,19 +136,19 @@ Bootstrap tidak mengganti password akun yang sudah ada:
 
 ```powershell
 Set-Location server
-$env:NEXUS_SUPERADMIN_USERNAME = "admin-utama"
-$env:NEXUS_SUPERADMIN_NAME = "Administrator"
-$env:NEXUS_SUPERADMIN_PASSWORD = "<password-kuat-minimal-12-karakter>"
+$env:KONEKO_SUPERADMIN_USERNAME = "admin-utama"
+$env:KONEKO_SUPERADMIN_NAME = "Administrator"
+$env:KONEKO_SUPERADMIN_PASSWORD = "<password-kuat-minimal-12-karakter>"
 cargo run --bin bootstrap_superadmin
 ```
 
-Server membutuhkan `NEXUS_DATABASE=postgres`, `JWT_SECRET` minimal 32 byte
-acak, `DATABASE_URL`, `MIGRATOR_DATABASE_URL`, dan `NEXUS_ENV=development`
+Server membutuhkan `KONEKO_DATABASE=postgres`, `JWT_SECRET` minimal 32 byte
+acak, `DATABASE_URL`, `MIGRATOR_DATABASE_URL`, dan `KONEKO_ENV=development`
 (atau `production`). Atur
-`NEXUS_BIND` dan `NEXUS_ALLOWED_ORIGINS` sesuai deployment. Jalankan API:
+`KONEKO_BIND` dan `KONEKO_ALLOWED_ORIGINS` sesuai deployment. Jalankan API:
 
 ```powershell
-cargo run --bin nexus-pos-server
+cargo run --bin koneko-pos-server
 ```
 
 ## Menjalankan desktop
@@ -156,12 +156,12 @@ cargo run --bin nexus-pos-server
 Dari root repository, pastikan API aktif. Untuk API lokal:
 
 ```powershell
-$env:NEXUS_API_URL = "http://127.0.0.1:8080"
+$env:KONEKO_API_URL = "http://127.0.0.1:8080"
 pnpm.cmd install
 pnpm.cmd tauri:dev
 ```
 
-Untuk VPS, set `NEXUS_API_URL` ke alamat HTTPS API sebelum menjalankan aplikasi.
+Untuk VPS, set `KONEKO_API_URL` ke alamat HTTPS API sebelum menjalankan aplikasi.
 Token API hanya berada di memori proses Rust; tidak disimpan di `localStorage`.
 Sesi Tahap 1 berakhir saat aplikasi ditutup atau token kedaluwarsa. Login offline
 dan pemulihan sesi akan dibangun pada Tahap 4.

@@ -158,7 +158,7 @@ struct ChangePasswordRequest<'a> {
 impl ApiClient {
     pub fn new(base_url: String) -> Result<Self, String> {
         let parsed = reqwest::Url::parse(&base_url)
-            .map_err(|_| "NEXUS_API_URL bukan URL yang valid.".to_owned())?;
+            .map_err(|_| "KONEKO_API_URL bukan URL yang valid.".to_owned())?;
         let local_host = parsed
             .host_str()
             .map(|host| matches!(host, "localhost" | "127.0.0.1" | "::1"))
@@ -172,7 +172,7 @@ impl ApiClient {
             || parsed.fragment().is_some()
         {
             return Err(
-                "NEXUS_API_URL tidak boleh berisi kredensial, query, atau fragment.".to_owned(),
+                "KONEKO_API_URL tidak boleh berisi kredensial, query, atau fragment.".to_owned(),
             );
         }
         let base_url = base_url.trim_end_matches('/').to_owned();

@@ -57,12 +57,12 @@ initialize_local_mariadb() {
         echo >&2
     fi
 
-    local db_username="nexus_test_$(openssl rand -hex 4)"
+    local db_username="koneko_test_$(openssl rand -hex 4)"
     local db_password=$(generate_random_token 32)
     local jwt_secret=$(generate_random_token 48)
     
     local temp_dir
-    temp_dir=$(mktemp -d -t nexus-pos-setup.XXXXXXXXXX)
+    temp_dir=$(mktemp -d -t koneko-pos-setup.XXXXXXXXXX)
     chmod 700 "$temp_dir"
 
     local defaults_file="$temp_dir/client.cnf"
@@ -80,11 +80,11 @@ EOF
     chmod 600 "$defaults_file"
 
     cat > "$sql_file" <<EOF
-CREATE DATABASE IF NOT EXISTS nexus_pos CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE IF NOT EXISTS koneko_pos CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE USER IF NOT EXISTS '$db_username'@'127.0.0.1' IDENTIFIED BY '$db_password';
 CREATE USER IF NOT EXISTS '$db_username'@'localhost' IDENTIFIED BY '$db_password';
-GRANT ALL PRIVILEGES ON nexus_pos.* TO '$db_username'@'127.0.0.1';
-GRANT ALL PRIVILEGES ON nexus_pos.* TO '$db_username'@'localhost';
+GRANT ALL PRIVILEGES ON koneko_pos.* TO '$db_username'@'127.0.0.1';
+GRANT ALL PRIVILEGES ON koneko_pos.* TO '$db_username'@'localhost';
 FLUSH PRIVILEGES;
 EOF
     chmod 600 "$sql_file"
@@ -121,21 +121,21 @@ initialize_superadmin() {
         exit 1
     fi
 
-    local username="${NEXUS_ADMIN_USERNAME:-admin-utama}"
-    local display_name="${NEXUS_ADMIN_DISPLAY_NAME:-Administrator}"
-    local password="${NEXUS_ADMIN_PASSWORD:-}"
+    local username="${KONEKO_ADMIN_USERNAME:-admin-utama}"
+    local display_name="${KONEKO_ADMIN_DISPLAY_NAME:-Administrator}"
+    local password="${KONEKO_ADMIN_PASSWORD:-}"
     
-    if [[ -z "${NEXUS_ADMIN_USERNAME:-}" ]]; then
+    if [[ -z "${KONEKO_ADMIN_USERNAME:-}" ]]; then
         read -rp "Username Super Admin [admin-utama]: " username
         username=${username:-admin-utama}
     fi
 
-    if [[ -z "${NEXUS_ADMIN_DISPLAY_NAME:-}" ]]; then
+    if [[ -z "${KONEKO_ADMIN_DISPLAY_NAME:-}" ]]; then
         read -rp "Nama Super Admin [Administrator]: " display_name
         display_name=${display_name:-Administrator}
     fi
 
-    if [[ -z "${NEXUS_ADMIN_PASSWORD:-}" ]]; then
+    if [[ -z "${KONEKO_ADMIN_PASSWORD:-}" ]]; then
         while true; do
             read -rsp "Password Super Admin (minimal 12 karakter): " password
             echo
@@ -145,21 +145,21 @@ initialize_superadmin() {
             echo "Password minimal 12 karakter" >&2
         done
     elif [[ ${#password} -lt 12 ]]; then
-        echo "ERROR: NEXUS_ADMIN_PASSWORD minimal 12 karakter" >&2
+        echo "ERROR: KONEKO_ADMIN_PASSWORD minimal 12 karakter" >&2
         exit 1
     fi
 
-    export NEXUS_SUPERADMIN_USERNAME="$username"
-    export NEXUS_SUPERADMIN_NAME="$display_name"
-    export NEXUS_SUPERADMIN_PASSWORD="$password"
-    export NEXUS_ENV=development
-    export NEXUS_DATABASE=mariadb
-    local db_url="mysql://$db_username:$db_password@127.0.0.1:3306/nexus_pos"
+    export KONEKO_SUPERADMIN_USERNAME="$username"
+    export KONEKO_SUPERADMIN_NAME="$display_name"
+    export KONEKO_SUPERADMIN_PASSWORD="$password"
+    export KONEKO_ENV=development
+    export KONEKO_DATABASE=mariadb
+    local db_url="mysql://$db_username:$db_password@127.0.0.1:3306/koneko_pos"
     export DATABASE_URL="$db_url"
     export MIGRATOR_DATABASE_URL="$db_url"
     export JWT_SECRET="$jwt_secret"
-    export NEXUS_BIND="127.0.0.1:8080"
-    export NEXUS_ALLOWED_ORIGINS="http://localhost:1420,tauri://localhost,http://tauri.localhost"
+    export KONEKO_BIND="127.0.0.1:8080"
+    export KONEKO_ALLOWED_ORIGINS="http://localhost:1420,tauri://localhost,http://tauri.localhost"
 
     if ! command -v cargo &>/dev/null; then
         echo "ERROR: cargo tidak ditemukan. Install Rust: curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh" >&2
@@ -176,17 +176,17 @@ initialize_superadmin() {
 
     cat > "$ENV_FILE" <<EOF
 # Dibuat otomatis oleh pnpm pos:dev. Jangan gunakan untuk production.
-NEXUS_ENV=development
-NEXUS_DATABASE=mariadb
+KONEKO_ENV=development
+KONEKO_DATABASE=mariadb
 DATABASE_URL=$db_url
 MIGRATOR_DATABASE_URL=$db_url
 JWT_SECRET=$jwt_secret
-NEXUS_BIND=127.0.0.1:8080
-NEXUS_ALLOWED_ORIGINS=http://localhost:1420,tauri://localhost,http://tauri.localhost
+KONEKO_BIND=127.0.0.1:8080
+KONEKO_ALLOWED_ORIGINS=http://localhost:1420,tauri://localhost,http://tauri.localhost
 EOF
     chmod 600 "$ENV_FILE"
 
-    unset NEXUS_SUPERADMIN_USERNAME NEXUS_SUPERADMIN_NAME NEXUS_SUPERADMIN_PASSWORD
+    unset KONEKO_SUPERADMIN_USERNAME KONEKO_SUPERADMIN_NAME KONEKO_SUPERADMIN_PASSWORD
     echo "Bootstrap selesai untuk $username" >&2
 }
 
@@ -210,8 +210,8 @@ if [[ ! -f "$ENV_FILE" ]]; then
     IFS='|' read -r db_user db_pass jwt_sec <<< "$config"
     initialize_superadmin "$db_user" "$db_pass" "$jwt_sec"
 else
-    if ! grep -q "^NEXUS_DATABASE=mariadb$" "$ENV_FILE" || \
-       ! grep -q "^NEXUS_ENV=development$" "$ENV_FILE"; then
+    if ! grep -q "^KONEKO_DATABASE=mariadb$" "$ENV_FILE" || \
+       ! grep -q "^KONEKO_ENV=development$" "$ENV_FILE"; then
         echo "ERROR: server/.env bukan konfigurasi development MariaDB" >&2
         exit 1
     fi
@@ -235,7 +235,7 @@ load_environment
 if ! test_api; then
     echo "Memulai server API di background..."
     pushd "$SERVER_DIR" >/dev/null
-    cargo run --bin nexus-pos-server > /tmp/nexus-pos-server.log 2>&1 &
+    cargo run --bin koneko-pos-server > /tmp/koneko-pos-server.log 2>&1 &
     server_pid=$!
     popd >/dev/null
 
@@ -251,12 +251,12 @@ if ! test_api; then
     done
 
     if [[ $attempt -ge 180 ]]; then
-        echo "ERROR: API tidak ready. Cek log: tail /tmp/nexus-pos-server.log" >&2
+        echo "ERROR: API tidak ready. Cek log: tail /tmp/koneko-pos-server.log" >&2
         exit 1
     fi
 fi
 
-export NEXUS_API_URL="$API_URL"
+export KONEKO_API_URL="$API_URL"
 
 if ! command -v pnpm &>/dev/null; then
     echo "ERROR: pnpm tidak ditemukan. Install: npm install -g pnpm" >&2
@@ -268,6 +268,6 @@ if [[ ! -d "node_modules" ]]; then
     pnpm install
 fi
 
-echo "API lokal aktif. Membuka Nexus POS; kill server process setelah selesai."
+echo "API lokal aktif. Membuka Koneko POS; kill server process setelah selesai."
 pnpm tauri:dev
 popd >/dev/null
