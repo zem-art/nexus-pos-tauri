@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Cat emoji style icon -->
+  <g>
+    <!-- Left ear -->
+    <path d="M 20 25 L 10 5 L 30 15 Z" fill="#FF8C42" stroke="#333" stroke-width="2"/>
+    <!-- Right ear -->
+    <path d="M 80 25 L 90 5 L 70 15 Z" fill="#FF8C42" stroke="#333" stroke-width="2"/>
+    <!-- Head -->
+    <circle cx="50" cy="50" r="30" fill="#FF8C42" stroke="#333" stroke-width="2"/>
+    <!-- Left eye -->
+    <circle cx="40" cy="45" r="3" fill="#333"/>
+    <!-- Right eye -->
+    <circle cx="60" cy="45" r="3" fill="#333"/>
+    <!-- Nose -->
+    <path d="M 50 52 L 48 56 L 52 56 Z" fill="#333"/>
+    <!-- Mouth -->
+    <path d="M 48 56 Q 50 58 52 56" stroke="#333" stroke-width="1.5" fill="none"/>
+    <!-- Whiskers left -->
+    <line x1="25" y1="48" x2="38" y2="48" stroke="#333" stroke-width="1"/>
+    <line x1="25" y1="52" x2="38" y2="52" stroke="#333" stroke-width="1"/>
+    <!-- Whiskers right -->
+    <line x1="62" y1="48" x2="75" y2="48" stroke="#333" stroke-width="1"/>
+    <line x1="62" y1="52" x2="75" y2="52" stroke="#333" stroke-width="1"/>
+  </g>
+</svg>
