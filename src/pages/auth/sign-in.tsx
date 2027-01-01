@@ -61,6 +61,9 @@ export default function LoginPage() {
 
             <section className="w-full max-w-md">
                 <header className="mb-6 text-center">
+                    <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-400 to-orange-500 shadow-lg">
+                        <img src="/koneko.svg" alt="Koneko" className="h-10 w-10" />
+                    </div>
                     <h1 className="text-3xl font-black uppercase tracking-tight text-slate-900 dark:text-white">
                         {name_apps} <span className="text-blue-600 dark:text-blue-400">POS</span>
                     </h1>

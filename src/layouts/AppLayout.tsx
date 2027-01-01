@@ -70,8 +70,8 @@ export default function AppLayout({ title, subtitle, children }: AppLayoutProps)
         <div className="flex h-full flex-col justify-between">
             <div>
                 <div className="flex items-center gap-2.5 px-2 py-1">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white">
-                        <IconRenderer lib="hi" name="HiOutlineSparkles" size={18} />
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-orange-100 to-orange-100">
+                        <img src="/koneko.svg" alt="Koneko" className="h-6 w-6" />
                     </div>
                     <div>
                         <p className="text-base font-black uppercase tracking-tight text-slate-900 dark:text-white">
